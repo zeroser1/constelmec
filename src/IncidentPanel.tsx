@@ -1,3 +1,4 @@
+import './incidents.css';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle, Link, XCircle } from 'lucide-react';
 import { useCustomerIncidents, useAdminIncidents, useTechIncidents, useIncidentMutations } from './hooks/useRealData';
