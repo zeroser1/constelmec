@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, DoorOpen, Eye, EyeOff, HardHat, LogOut, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bell, DoorOpen, Eye, EyeOff, HardHat, LogOut, ShieldAlert } from 'lucide-react';
 import './real-access.css';
 import logo from './assets/logo.png';
 import './portal.css';
@@ -8,9 +8,48 @@ import AppShell from './AppShell';
 import PlatformAdminControl from './PlatformAdminControl';
 import CustomerPortal from './CustomerPortal';
 import TechnicianPortal from './TechnicianPortal';
+import IncidentPanel from './IncidentPanel';
+import NotificationsPanel from './NotificationsPanel';
 import { supabaseConfigured } from './lib/supabase';
 import { useAuth, signIn, signUp, signOut, requestPasswordReset, updatePassword } from './hooks/useAuth';
-import { useMembership, useAdminData, usePlatformAdmin } from './hooks/useRealData';
+import { useMembership, useAdminData, useMyNotifications, usePlatformAdmin } from './hooks/useRealData';
+import type { Membership } from './lib/types';
+
+type ShellProps = { userId: string; email: string; companyId: string; membership: Membership; onLogout: () => void };
+
+function TechShell({ userId, email, companyId, membership, onLogout }: ShellProps) {
+  const [section, setSection] = useState<'technician' | 'notifications'>('technician');
+  const notifsQ = useMyNotifications(userId, companyId);
+  const unread = (notifsQ.data ?? []).filter(n => !n.is_read).length;
+  const navItems = [
+    { key: 'technician', label: 'Portal técnico', icon: HardHat },
+    { key: 'notifications', label: 'Avisos', icon: Bell, badge: unread || undefined },
+  ];
+  return (
+    <AppShell navItems={navItems} activeSection={section} onNavigate={k => setSection(k as typeof section)} brand="Portal técnico" userEmail={email} onLogout={onLogout}>
+      {section === 'technician' && <TechnicianPortal companyId={companyId} userId={userId} membership={membership} />}
+      {section === 'notifications' && <NotificationsPanel userId={userId} companyId={companyId} />}
+    </AppShell>
+  );
+}
+
+function CustomerShell({ userId, email, companyId, membership, onLogout }: ShellProps) {
+  const [section, setSection] = useState<'gates' | 'incidents' | 'notifications'>('gates');
+  const notifsQ = useMyNotifications(userId, companyId);
+  const unread = (notifsQ.data ?? []).filter(n => !n.is_read).length;
+  const navItems = [
+    { key: 'gates', label: 'Mis portones', icon: DoorOpen },
+    { key: 'incidents', label: 'Averías', icon: AlertTriangle },
+    { key: 'notifications', label: 'Avisos', icon: Bell, badge: unread || undefined },
+  ];
+  return (
+    <AppShell navItems={navItems} activeSection={section} onNavigate={k => setSection(k as typeof section)} brand="Portal cliente" userEmail={email} onLogout={onLogout}>
+      {section === 'gates' && <CustomerPortal companyId={companyId} userId={userId} membership={membership} />}
+      {section === 'incidents' && <IncidentPanel role="customer" companyId={companyId} userId={userId} />}
+      {section === 'notifications' && <NotificationsPanel userId={userId} companyId={companyId} />}
+    </AppShell>
+  );
+}
 
 export default function RealAccess({ onDemo }: { onDemo: () => void }) {
   const { session, loading, passwordRecovery, setPasswordRecovery } = useAuth();
@@ -71,9 +110,9 @@ export default function RealAccess({ onDemo }: { onDemo: () => void }) {
 
   if (!passwordRecovery && session && membership?.role === 'admin') return <AdminControl companies={adminQ.data?.companies ?? []} orders={adminQ.data?.orders ?? []} technicians={adminQ.data?.technicians ?? []} email={session.user.email ?? ''} onLogout={logout} />;
 
-  if (!passwordRecovery && session && membership?.role === 'technician') return <AppShell navItems={[{key:'technician',label:'Portal técnico',icon:HardHat}]} activeSection="technician" onNavigate={()=>{}} brand="Portal técnico" userEmail={session.user.email ?? ''} onLogout={logout}><TechnicianPortal companyId={membership.company_id} userId={session.user.id} membership={membership} /></AppShell>;
+  if (!passwordRecovery && session && membership?.role === 'technician') return <TechShell userId={session.user.id} email={session.user.email ?? ''} companyId={membership.company_id} membership={membership} onLogout={logout} />;
 
-  if (!passwordRecovery && session && membership?.role === 'customer') return <AppShell navItems={[{key:'gates',label:'Mis portones',icon:DoorOpen}]} activeSection="gates" onNavigate={()=>{}} brand="Portal cliente" userEmail={session.user.email ?? ''} onLogout={logout}><CustomerPortal companyId={membership.company_id} userId={session.user.id} membership={membership} /></AppShell>;
+  if (!passwordRecovery && session && membership?.role === 'customer') return <CustomerShell userId={session.user.id} email={session.user.email ?? ''} companyId={membership.company_id} membership={membership} onLogout={logout} />;
 
   if (!supabaseConfigured) return <div className="real-shell"><div className="real-panel"><h1>Conexión pendiente</h1><p>Faltan variables de entorno públicas de Supabase en este despliegue.</p><button onClick={onDemo}>Abrir demostración</button></div></div>;
 

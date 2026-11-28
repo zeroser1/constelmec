@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
-import type { AdminGate, CompanyContact, ContactCategory, Membership, OrderTechnician, OrderTechnicianRole, RealFacility, RealGate, RealObservation, RealVisit, TechAssignedOrder } from '../lib/types';
+import type { AdminGate, AdminIncident, AppNotification, CompanyContact, ContactCategory, CustomerIncident, Membership, OrderTechnician, OrderTechnicianRole, RealFacility, RealGate, RealObservation, RealVisit, TechAssignedOrder } from '../lib/types';
 import type { Company, ServiceOrder, Technician } from '../AdminControl';
 
 export function usePlatformAdmin(userId: string | undefined) {
@@ -883,4 +883,144 @@ export function useCreateServiceOrder() {
   });
 
   return { createOrder };
+}
+
+// ── Incidents (migration 022) ─────────────────────────────────────────────────
+
+export function useMyNotifications(userId: string | undefined, companyId: string | undefined) {
+  return useQuery({
+    queryKey: ['my-notifications', userId, companyId],
+    enabled: !!userId && !!companyId && !!supabase,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<AppNotification[]> => {
+      const { data, error } = await supabase!.rpc('get_my_notifications', {
+        p_company_id: companyId,
+      });
+      if (error) throw new Error(error.message);
+      return unwrap<AppNotification[]>(data) ?? [];
+    },
+  });
+}
+
+export function useCustomerIncidents(companyId: string | undefined) {
+  return useQuery({
+    queryKey: ['customer-incidents', companyId],
+    enabled: !!companyId && !!supabase,
+    queryFn: async (): Promise<CustomerIncident[]> => {
+      const { data, error } = await supabase!.rpc('customer_list_incidents', {
+        p_company_id: companyId,
+      });
+      if (error) throw new Error(error.message);
+      return unwrap<CustomerIncident[]>(data) ?? [];
+    },
+  });
+}
+
+export function useAdminIncidents(companyId: string | undefined) {
+  return useQuery({
+    queryKey: ['admin-incidents', companyId],
+    enabled: !!companyId && !!supabase,
+    queryFn: async (): Promise<AdminIncident[]> => {
+      const { data, error } = await supabase!.rpc('admin_list_incidents', {
+        p_company_id: companyId,
+      });
+      if (error) throw new Error(error.message);
+      return unwrap<AdminIncident[]>(data) ?? [];
+    },
+  });
+}
+
+export function useTechIncidents(companyId: string | undefined) {
+  return useQuery({
+    queryKey: ['tech-incidents', companyId],
+    enabled: !!companyId && !!supabase,
+    queryFn: async (): Promise<CustomerIncident[]> => {
+      const { data, error } = await supabase!.rpc('tech_list_incidents', {
+        p_company_id: companyId,
+      });
+      if (error) throw new Error(error.message);
+      return unwrap<CustomerIncident[]>(data) ?? [];
+    },
+  });
+}
+
+export function useIncidentMutations(companyId: string | undefined) {
+  const qc = useQueryClient();
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['customer-incidents', companyId] });
+    qc.invalidateQueries({ queryKey: ['admin-incidents', companyId] });
+    qc.invalidateQueries({ queryKey: ['tech-incidents', companyId] });
+  };
+
+  const createIncident = useMutation({
+    mutationFn: async (vars: {
+      gateId: string;
+      title: string;
+      description: string;
+      idempotencyKey: string;
+    }) => {
+      const { data, error } = await supabase!.rpc('customer_create_incident', {
+        p_company_id: companyId,
+        p_gate_id: vars.gateId,
+        p_title: vars.title,
+        p_description: vars.description,
+        p_idempotency_key: vars.idempotencyKey,
+      });
+      if (error) throw new Error(error.message);
+      return data as string;
+    },
+    onSuccess: invalidate,
+  });
+
+  const acknowledgeIncident = useMutation({
+    mutationFn: async (incidentId: string) => {
+      const { error } = await supabase!.rpc('admin_acknowledge_incident', {
+        p_company_id: companyId,
+        p_incident_id: incidentId,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: invalidate,
+  });
+
+  const linkIncidentToOrder = useMutation({
+    mutationFn: async (vars: { incidentId: string; orderId: string }) => {
+      const { error } = await supabase!.rpc('admin_link_incident_to_order', {
+        p_company_id: companyId,
+        p_incident_id: vars.incidentId,
+        p_order_id: vars.orderId,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: invalidate,
+  });
+
+  const closeIncident = useMutation({
+    mutationFn: async (incidentId: string) => {
+      const { error } = await supabase!.rpc('admin_close_incident', {
+        p_company_id: companyId,
+        p_incident_id: incidentId,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: invalidate,
+  });
+
+  return { createIncident, acknowledgeIncident, linkIncidentToOrder, closeIncident };
+}
+
+export function useMarkNotificationsRead(userId: string | undefined, companyId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (notificationIds: string[]) => {
+      if (!notificationIds.length) return;
+      const { error } = await supabase!.rpc('mark_notifications_read', {
+        p_notification_ids: notificationIds,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-notifications', userId, companyId] });
+    },
+  });
 }
