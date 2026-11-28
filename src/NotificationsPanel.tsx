@@ -1,3 +1,4 @@
+import './incidents.css';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useMyNotifications, useMarkNotificationsRead } from './hooks/useRealData';
 import type { AppNotification, NotificationType } from './lib/types';
