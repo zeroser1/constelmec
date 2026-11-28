@@ -103,7 +103,10 @@ ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY notifications_read ON public.notifications
   FOR SELECT TO authenticated
-  USING (recipient_user_id = (SELECT auth.uid()));
+  USING (
+    recipient_user_id = (SELECT auth.uid())
+    AND app_private.has_membership(company_id)
+  );
 
 -- Writes go through SECURITY DEFINER RPCs; mark-as-read also via RPC.
 REVOKE INSERT, UPDATE, DELETE ON public.notifications FROM anon, authenticated;
@@ -129,10 +132,9 @@ AS $$
     (p_company_id, p_recipient_id, p_type, p_incident_id, p_title, p_body, p_idem_key)
   ON CONFLICT (idempotency_key) DO NOTHING;
 $$;
+-- Private helper: only callable from within SECURITY DEFINER RPCs, never directly.
 REVOKE ALL ON FUNCTION app_private.create_incident_notification(uuid,uuid,text,uuid,text,text,uuid)
-  FROM public, anon;
-GRANT EXECUTE ON FUNCTION app_private.create_incident_notification(uuid,uuid,text,uuid,text,text,uuid)
-  TO authenticated;
+  FROM public, anon, authenticated;
 
 -- ─── 3. customer_create_incident ─────────────────────────────────────────────
 
@@ -171,13 +173,24 @@ BEGIN
     RAISE EXCEPTION 'Portón no válido para esta empresa' USING ERRCODE = '22023';
   END IF;
 
-  -- Insert incident
+  -- Insert incident; ON CONFLICT handles concurrent duplicate-key races atomically.
   INSERT INTO public.customer_incidents
     (company_id, gate_id, reporter_user_id, title, description, idempotency_key)
   VALUES
     (p_company_id, p_gate_id, v_user_id,
      trim(p_title), trim(p_description), p_idempotency_key)
+  ON CONFLICT (company_id, idempotency_key) DO NOTHING
   RETURNING id INTO v_incident_id;
+
+  IF v_incident_id IS NULL THEN
+    -- Conflict: another request won the race; return the existing record.
+    SELECT id INTO v_incident_id FROM public.customer_incidents
+    WHERE company_id = p_company_id AND idempotency_key = p_idempotency_key;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Avería no encontrada tras conflicto de idempotencia' USING ERRCODE = '23505';
+    END IF;
+    RETURN v_incident_id;
+  END IF;
 
   -- Notify all admins and authorized technicians of this company
   FOR rec IN
@@ -243,6 +256,7 @@ AS $$
   FROM public.customer_incidents ci
   JOIN public.gates g ON g.id = ci.gate_id AND g.company_id = ci.company_id
   WHERE ci.company_id = p_company_id
+    AND ci.reporter_user_id = (SELECT auth.uid())
     AND app_private.has_membership(p_company_id, array['customer'::public.member_role])
   ORDER BY ci.created_at DESC;
 $$;
@@ -362,11 +376,14 @@ BEGIN
   IF v_incident.status = 'closed' THEN
     RAISE EXCEPTION 'No se puede vincular una avería cerrada' USING ERRCODE = '22023';
   END IF;
+  IF v_incident.status = 'linked' THEN
+    RAISE EXCEPTION 'La avería ya está vinculada a una orden' USING ERRCODE = '22023';
+  END IF;
 
   PERFORM 1 FROM public.service_orders
-  WHERE id = p_order_id AND company_id = p_company_id;
+  WHERE id = p_order_id AND company_id = p_company_id AND gate_id = v_incident.gate_id;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Orden no válida para esta empresa' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'Orden no válida para esta empresa o para el portón de esta avería' USING ERRCODE = '22023';
   END IF;
 
   UPDATE public.customer_incidents
