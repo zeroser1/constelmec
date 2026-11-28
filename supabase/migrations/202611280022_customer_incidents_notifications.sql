@@ -74,7 +74,15 @@ ALTER TABLE public.customer_incidents ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY incidents_read ON public.customer_incidents
   FOR SELECT TO authenticated
-  USING (app_private.can_read_company_data(company_id));
+  USING (
+    app_private.is_platform_admin()
+    OR app_private.has_membership(company_id, ARRAY['admin'::public.member_role])
+    OR app_private.tech_can_access_company(company_id)
+    OR (
+      reporter_user_id = (SELECT auth.uid())
+      AND app_private.has_membership(company_id, ARRAY['customer'::public.member_role])
+    )
+  );
 
 -- All writes go through SECURITY DEFINER RPCs only.
 REVOKE INSERT, UPDATE, DELETE ON public.customer_incidents FROM anon, authenticated;
@@ -163,6 +171,16 @@ BEGIN
   SELECT id INTO v_incident_id FROM public.customer_incidents
   WHERE company_id = p_company_id AND idempotency_key = p_idempotency_key;
   IF FOUND THEN
+    -- Reject if the key was used with different reporter, gate, or payload
+    PERFORM 1 FROM public.customer_incidents
+    WHERE id = v_incident_id
+      AND reporter_user_id = v_user_id
+      AND gate_id = p_gate_id
+      AND title = trim(p_title)
+      AND description = trim(p_description);
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Clave de idempotencia ya utilizada con datos distintos' USING ERRCODE = '22023';
+    END IF;
     RETURN v_incident_id;
   END IF;
 
@@ -188,6 +206,16 @@ BEGIN
     WHERE company_id = p_company_id AND idempotency_key = p_idempotency_key;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Avería no encontrada tras conflicto de idempotencia' USING ERRCODE = '23505';
+    END IF;
+    -- Reject if the concurrent request used a different reporter, gate, or payload
+    PERFORM 1 FROM public.customer_incidents
+    WHERE id = v_incident_id
+      AND reporter_user_id = v_user_id
+      AND gate_id = p_gate_id
+      AND title = trim(p_title)
+      AND description = trim(p_description);
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Clave de idempotencia ya utilizada con datos distintos' USING ERRCODE = '22023';
     END IF;
     RETURN v_incident_id;
   END IF;

@@ -1,5 +1,5 @@
 import './incidents.css';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { AlertTriangle, CheckCircle, Link, XCircle } from 'lucide-react';
 import { useCustomerIncidents, useAdminIncidents, useTechIncidents, useIncidentMutations } from './hooks/useRealData';
 import type { AdminIncident, CustomerIncident, IncidentStatus, RealGate } from './lib/types';
@@ -46,6 +46,8 @@ function CustomerView({ companyId, gates = [] }: { companyId: string; gates: Rea
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  // One key per logical operation; persists across retries, resets after success.
+  const idemKeyRef = useRef(crypto.randomUUID());
 
   const incidentsQ = useCustomerIncidents(companyId);
   const { createIncident } = useIncidentMutations(companyId);
@@ -57,11 +59,12 @@ function CustomerView({ companyId, gates = [] }: { companyId: string; gates: Rea
       gateId,
       title,
       description,
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: idemKeyRef.current,
     });
     setGateId('');
     setTitle('');
     setDescription('');
+    idemKeyRef.current = crypto.randomUUID(); // new key for next operation
     setSubmitted(true);
     setTimeout(() => setSubmitted(false), 4000);
   };
