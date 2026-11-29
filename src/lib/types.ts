@@ -157,3 +157,40 @@ export type TechAssignedOrder = {
     facilities: { name: string } | null;
   } | null;
 };
+
+// ── Incidents + notifications (migration 022) ─────────────────────────────
+
+export type IncidentStatus = 'open' | 'acknowledged' | 'linked' | 'closed';
+
+export type CustomerIncident = {
+  id: string;
+  gate_id: string;
+  gate_code: string;
+  gate_description: string;
+  title: string;
+  description: string;
+  status: IncidentStatus;
+  linked_order_id: string | null;
+  created_at: string;
+};
+
+export type AdminIncident = CustomerIncident & {
+  reporter_email: string;
+  updated_at: string;
+};
+
+export type NotificationType =
+  | 'incident_created'
+  | 'incident_acknowledged'
+  | 'incident_linked'
+  | 'incident_closed';
+
+export type AppNotification = {
+  id: string;
+  type: NotificationType;
+  incident_id: string | null;
+  title: string;
+  body: string | null;
+  is_read: boolean;
+  created_at: string;
+};

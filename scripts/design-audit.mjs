@@ -51,7 +51,7 @@ for(const viewport of sizes)for(const theme of ['light','dark']){
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(BASE,{waitUntil:'networkidle'});
  await audit(page,'login',viewport,theme);
- const demo=page.getByRole('button',{name:/Explorar demostración/i});
+ const demo=page.getByRole('button',{name:/(Explorar|Abrir) demostración/i});
  if(await demo.count()){
   await demo.first().click();
   await audit(page,'technician-home',viewport,theme);

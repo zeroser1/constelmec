@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { queryClient } from './lib/queryClient';
 import './styles.css';
 import './experience.css';
+import './incidents.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
