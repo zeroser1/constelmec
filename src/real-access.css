@@ -29,3 +29,6 @@
 .real-header .real-brand-wordmark span{display:block;font-size:10px;letter-spacing:.2em;color:#b5c6d9;font-weight:700}
 .real-panel input:focus-visible,.real-panel button:focus-visible{outline:2px solid #294d7c;outline-offset:2px}
 @media(max-width:520px){.real-header{min-height:94px}.real-brand-logo{width:46px;height:46px}}
+.ra-pw-wrap{display:flex;align-items:center;border:1px solid #ccd6e2;border-radius:9px;background:#fff;overflow:hidden}
+.ra-pw-wrap input{flex:1;width:auto!important;border:none!important;border-radius:0!important;background:transparent!important;padding:13px;min-width:0}
+.ra-pw-toggle{flex-shrink:0;border:0;background:transparent;color:#475569;cursor:pointer;padding:0 12px;display:flex;align-items:center;height:48px}

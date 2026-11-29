@@ -47,12 +47,12 @@ export default function QRDemo({onBack}:{onBack:()=>void}) {
  const [results,setResults]=useState<Record<string,Result>>(savedDraft.results);
  const [findings,setFindings]=useState<Record<string,Finding>>(savedDraft.findings);
  const [savedAt,setSavedAt]=useState('');
- const [active,setActive]=useState(0);
+ const [active,setActive]=useState(-1);
  const [findingId,setFindingId]=useState('0-2');
  const [draft,setDraft]=useState<Finding>({description:'',action:'Pendiente de reparación'});
  const [photo,setPhoto]=useState<string|undefined>();
  useEffect(()=>{try {localStorage.setItem(STORAGE_KEY,JSON.stringify({results,findings}));setSavedAt('Borrador guardado en este dispositivo');} catch {setSavedAt('No se pudo guardar el borrador en este dispositivo');}},[results,findings]);
- const resetDraft=()=>{if (!window.confirm('¿Reiniciar la inspección de demostración? Se perderán los cambios guardados en este dispositivo.')) return;setResults(initial);setFindings(defaultFindings);setActive(0);setScreen('gate');};
+ const resetDraft=()=>{if (!window.confirm('¿Reiniciar la inspección de demostración? Se perderán los cambios guardados en este dispositivo.')) return;setResults(initial);setFindings(defaultFindings);setActive(-1);setScreen('gate');};
  const done=Object.keys(results).length;
  const faults=Object.values(results).filter(v=>v==='Falla').length;
  const pending=all.length-done;
