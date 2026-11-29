@@ -15,6 +15,13 @@ const CREDS = {
 
 const HAS_CREDS = Boolean(CREDS.admin.email && CREDS.company_admin.email && CREDS.customer.email && CREDS.tech.email);
 
+// QA-03: guard — suite must run against DEV, never production
+const SUPABASE_URL      = process.env.VITE_SUPABASE_URL      ?? '';
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? '';
+if (SUPABASE_URL && !SUPABASE_URL.includes('aohagfdnfsvsvdyeicjo')) {
+  throw new Error(`Suite must run against DEV (aohagfdnfsvsvdyeicjo). Got: ${SUPABASE_URL}`);
+}
+
 async function loginAs(page: Page, cred: { email: string; pass: string }) {
   await page.goto('/');
   await expect(page.getByLabel('Correo electrónico')).toBeVisible({ timeout: 15000 });
@@ -61,8 +68,10 @@ test.describe.serial('Incidents & Notifications — real DEV', () => {
 
     await expect(page.getByRole('heading', { name: 'Reportar avería' })).toBeVisible({ timeout: 10000 });
 
-    // Select first real gate (index 0 is the placeholder)
-    await page.locator('.inc-form select').selectOption({ index: 1 });
+    // QA-05: select by actual option value, not positional index
+    const gateVal = await page.locator('.inc-form select option:not([value=""])').first().getAttribute('value');
+    expect(gateVal).toBeTruthy();
+    await page.locator('.inc-form select').selectOption(gateVal!);
     await page.getByPlaceholder(/Portón no responde/).fill(INC_TITLE);
     await page.getByPlaceholder(/Describí el problema/).fill(INC_DESC);
 
@@ -86,7 +95,10 @@ test.describe.serial('Incidents & Notifications — real DEV', () => {
     for (let i = 0; i < 2; i++) {
       // Wait for form to be in clean state before each attempt
       await expect(page.locator('.inc-form select')).toHaveValue('', { timeout: 10000 });
-      await page.locator('.inc-form select').selectOption({ index: 1 });
+      // QA-05: select by actual option value, not positional index
+      const gateVal = await page.locator('.inc-form select option:not([value=""])').first().getAttribute('value');
+      expect(gateVal).toBeTruthy();
+      await page.locator('.inc-form select').selectOption(gateVal!);
       await page.getByPlaceholder(/Portón no responde/).fill(title2);
       await page.getByPlaceholder(/Describí el problema/).fill(INC_DESC);
       await expect(page.getByRole('button', { name: 'Reportar avería' })).toBeEnabled({ timeout: 5000 });
@@ -133,14 +145,15 @@ test.describe.serial('Incidents & Notifications — real DEV', () => {
     await loginAs(page, CREDS.customer);
 
     await page.getByRole('button', { name: 'Avisos' }).click();
-    // Notifications fetch on mount — should show immediately without waiting 30s
-    await expect(page.getByText('Sin leer')).toBeVisible({ timeout: 40000 });
+    // QA-02: check for the specific incident notification — body = v_incident.title in the RPC
+    await expect(page.locator('.notif-body').filter({ hasText: INC_TITLE })).toBeVisible({ timeout: 40000 });
+    await expect(page.locator('.notif-group-label').filter({ hasText: 'Sin leer' })).toBeVisible();
 
     // Mark all as read
     await page.getByRole('button', { name: 'Marcar todas como leídas' }).click();
-    await expect(page.getByText('Sin leer')).not.toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.notif-group-label').filter({ hasText: 'Sin leer' })).not.toBeVisible({ timeout: 10000 });
     // Notification moves to "Leídas"
-    await expect(page.getByText('Leídas')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.notif-group-label').filter({ hasText: 'Leídas' })).toBeVisible({ timeout: 5000 });
   });
 
   // ── 7. Admin closes incident ─────────────────────────────────────────────
@@ -167,5 +180,53 @@ test.describe.serial('Incidents & Notifications — real DEV', () => {
     await loginAs(page, CREDS.tech);
     // TechnicianPortal renders inside .cust-shell
     await expect(page.locator('.cust-shell')).toBeVisible({ timeout: 20000 });
+    // QA-04: Avisos nav item must still work after incidents feature added (regression)
+    await expect(page.getByRole('button', { name: 'Avisos' })).toBeVisible();
+  });
+
+  // ── 9. True RPC-level idempotency ────────────────────────────────────────
+
+  test('true idempotency: same RPC key returns same incident ID, no duplicate', async () => {
+    // QA-01: test at the RPC level, not UI level.
+    // Uses the same p_idempotency_key twice → ON CONFLICT DO NOTHING → same ID returned.
+    const { createClient } = await import('@supabase/supabase-js');
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const { data: authData, error: authErr } = await sb.auth.signInWithPassword({
+      email: CREDS.customer.email, password: CREDS.customer.pass,
+    });
+    expect(authErr).toBeNull();
+    expect(authData.session).not.toBeNull();
+
+    const { data: membership, error: memErr } = await sb
+      .from('memberships').select('company_id')
+      .eq('user_id', authData.session!.user.id).eq('active', true).single();
+    expect(memErr).toBeNull();
+
+    const { data: gate, error: gateErr } = await sb
+      .from('gates').select('id')
+      .eq('company_id', membership!.company_id).eq('active', true).limit(1).single();
+    expect(gateErr).toBeNull();
+
+    // Generate key once — reuse it for the second call
+    const idemBase = TS.toString(16).padStart(12, '0');
+    const fixedKey = `${idemBase.slice(0,8)}-${idemBase.slice(8)}-4000-a000-0000deadbeef`;
+    const args = {
+      p_company_id:      membership!.company_id,
+      p_gate_id:         gate!.id,
+      p_title:           `Idem-RPC ${TS}`,
+      p_description:     'Test idempotencia directa RPC. Favor ignorar.',
+      p_idempotency_key: fixedKey,
+    };
+
+    const { data: id1, error: err1 } = await sb.rpc('customer_create_incident', args);
+    const { data: id2, error: err2 } = await sb.rpc('customer_create_incident', args); // same key
+
+    expect(err1).toBeNull();
+    expect(err2).toBeNull();
+    expect(typeof id1).toBe('string');
+    expect(id1).toEqual(id2); // idempotency: same key → same incident returned
+
+    await sb.auth.signOut();
   });
 });
