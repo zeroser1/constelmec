@@ -290,4 +290,150 @@ test.describe.serial('Incidents & Notifications — real DEV', () => {
 
     await sb.auth.signOut();
   });
+
+  // ── 11. RLS isolation — ACME customer blocked from BETA company ───────────
+
+  test('RLS isolation: ACME customer cannot create or read BETA incidents', async () => {
+    // ChatGPT item 5: cross-company data isolation.
+    // BETA company exists in DEV but the ACME customer has no membership there.
+    // customer_list_incidents → SQL WHERE filters to empty (no data leak).
+    // customer_create_incident → PL/pgSQL raises 42501 explicitly.
+    const BETA_COMPANY_ID = 'fdd359f6-6d40-406b-8a1c-aa083ecbe3d1';
+    const ACME_COMPANY_ID = '9b086c39-2bc8-4e38-bc0f-3cbf333cdeb0';
+
+    const { createClient } = await import('@supabase/supabase-js');
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const { data: authData, error: authErr } = await sb.auth.signInWithPassword({
+      email: CREDS.customer.email, password: CREDS.customer.pass,
+    });
+    expect(authErr).toBeNull();
+    expect(authData.session).not.toBeNull();
+
+    // Confirm the customer does have access to ACME (membership valid).
+    // length > 0 is required: an empty list could mean "no membership" (the SQL function
+    // returns [] for both "no membership" and "membership but zero incidents").
+    // The serial suite has already created ACME incidents in earlier tests, so > 0 is safe.
+    const { data: acmeList, error: acmeErr } = await sb.rpc('customer_list_incidents', {
+      p_company_id: ACME_COMPANY_ID,
+    });
+    expect(acmeErr).toBeNull();
+    expect((acmeList as unknown[]).length).toBeGreaterThan(0);
+
+    // 1. LIST: customer_list_incidents(BETA) → empty array — no BETA data leaked.
+    //    SQL function: has_membership(BETA) = false → WHERE clause filters out all rows.
+    const { data: betaList, error: betaListErr } = await sb.rpc('customer_list_incidents', {
+      p_company_id: BETA_COMPANY_ID,
+    });
+    expect(betaListErr).toBeNull();      // no DB error — just empty
+    expect(betaList).toHaveLength(0);    // no BETA incidents visible to ACME customer
+
+    // 2. CREATE: customer_create_incident(BETA) → explicit 42501 rejection.
+    //    PL/pgSQL: has_membership(BETA, ['customer']) = false → RAISE EXCEPTION.
+    const { data: betaCreate, error: betaCreateErr } = await sb.rpc('customer_create_incident', {
+      p_company_id:      BETA_COMPANY_ID,
+      p_gate_id:         '00000000-0000-0000-0000-000000000000', // won't reach gate validation
+      p_title:           'RLS isolation probe — favor ignorar',
+      p_description:     'Test de aislamiento cross-company. Debe fallar con 42501.',
+      p_idempotency_key: `${TS.toString(16).padStart(12,'0').slice(0,8)}-${TS.toString(16).padStart(12,'0').slice(8)}-4000-a001-00dead000a01`,
+    });
+    expect(betaCreateErr).not.toBeNull();
+    expect(betaCreateErr?.code).toBe('42501');
+    expect(betaCreate).toBeNull();
+
+    await sb.auth.signOut();
+  });
+
+  // ── 12. Admin links incident to service order ─────────────────────────────
+
+  test('admin links incident to service order; re-link rejected', async () => {
+    // ChatGPT item 6: incident-to-order linking.
+    // Note: the DEV order b1519d4b covers the same gate as ORDER_ID (confirmed in DEV data),
+    // so a cross-gate rejection test is not possible with current DEV fixtures.
+    // Test covers: happy-path link + duplicate-link rejection.
+    // Order 5bd3af60 is for gate e50a2fca (QA-PR9) in ACME.
+    const ACME_COMPANY_ID = '9b086c39-2bc8-4e38-bc0f-3cbf333cdeb0';
+    const ORDER_ID        = '5bd3af60-4440-4c1b-84c2-05afff23a8d7'; // gate: QA-PR9
+    const GATE_QA_PR9     = 'e50a2fca-8a29-4229-b8b4-8e77904a8a76';
+
+    const { createClient } = await import('@supabase/supabase-js');
+    const sbCustomer = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sbAdmin    = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Step 1 — customer creates incident on QA-PR9
+    const { error: c1Err } = await sbCustomer.auth.signInWithPassword({
+      email: CREDS.customer.email, password: CREDS.customer.pass,
+    });
+    expect(c1Err).toBeNull();
+
+    const idemKey = `${TS.toString(16).padStart(12,'0').slice(0,8)}-${TS.toString(16).padStart(12,'0').slice(8)}-4000-c000-00dead000c01`;
+    const { data: incidentId, error: createErr } = await sbCustomer.rpc('customer_create_incident', {
+      p_company_id:      ACME_COMPANY_ID,
+      p_gate_id:         GATE_QA_PR9,
+      p_title:           `Link-test ${TS}`,
+      p_description:     'Test de vinculación a orden. Favor ignorar.',
+      p_idempotency_key: idemKey,
+    });
+    expect(createErr).toBeNull();
+    expect(typeof incidentId).toBe('string');
+    await sbCustomer.auth.signOut();
+
+    // Step 2 — admin links incident to matching order (same gate QA-PR9)
+    const { error: a1Err } = await sbAdmin.auth.signInWithPassword({
+      email: CREDS.company_admin.email, password: CREDS.company_admin.pass,
+    });
+    expect(a1Err).toBeNull();
+
+    const { error: linkErr } = await sbAdmin.rpc('admin_link_incident_to_order', {
+      p_company_id:  ACME_COMPANY_ID,
+      p_incident_id: incidentId,
+      p_order_id:    ORDER_ID,
+    });
+    expect(linkErr).toBeNull(); // happy path: order matches gate
+
+    // Step 3 — verify status = 'linked' via admin_list_incidents
+    const { data: list, error: listErr } = await sbAdmin.rpc('admin_list_incidents', {
+      p_company_id: ACME_COMPANY_ID,
+    });
+    expect(listErr).toBeNull();
+    const linked = (list as Array<{ id: string; status: string; linked_order_id: string }>)
+      .find(i => i.id === incidentId);
+    expect(linked?.status).toBe('linked');
+    expect(linked?.linked_order_id).toBe(ORDER_ID);
+
+    // Step 4 — re-link same incident → error "ya está vinculada"
+    const { error: relinkErr } = await sbAdmin.rpc('admin_link_incident_to_order', {
+      p_company_id:  ACME_COMPANY_ID,
+      p_incident_id: incidentId,
+      p_order_id:    ORDER_ID,
+    });
+    expect(relinkErr).not.toBeNull();
+    expect(relinkErr?.message).toContain('ya está vinculada');
+
+    await sbAdmin.auth.signOut();
+  });
+
+  // ── 13. Responsive — Averías and Avisos at 768px ─────────────────────────
+
+  test('responsive: Averías and Avisos screens have no horizontal overflow at 768px', async ({ page }) => {
+    // Tested at 768px (tablet) where AppShell nav is accessible.
+    // At ≤430px the sidebar nav buttons are not reachable due to a pre-existing
+    // AppShell mobile-nav gap tracked in GitHub issue "Responsive & UX remediation".
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await loginAs(page, CREDS.customer);
+
+    const checkOverflow = () => page.evaluate(() => {
+      return document.documentElement.scrollWidth > window.innerWidth + 2;
+    });
+
+    // Averías screen
+    await page.getByRole('button', { name: 'Averías' }).click();
+    await expect(page.getByRole('heading', { name: 'Reportar avería' })).toBeVisible({ timeout: 10000 });
+    expect(await checkOverflow()).toBe(false);
+
+    // Avisos screen
+    await page.getByRole('button', { name: 'Avisos' }).click();
+    await expect(page.locator('.notif-panel')).toBeVisible({ timeout: 10000 });
+    expect(await checkOverflow()).toBe(false);
+  });
 });
