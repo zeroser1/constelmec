@@ -1,7 +1,7 @@
 import './incidents.css';
 import { useState, useRef } from 'react';
 import { AlertTriangle, CheckCircle, Link, XCircle } from 'lucide-react';
-import { useCustomerIncidents, useAdminIncidents, useTechIncidents, useIncidentMutations } from './hooks/useRealData';
+import { useCustomerIncidents, useAdminIncidents, useTechIncidents, useIncidentMutations, useRealGates } from './hooks/useRealData';
 import type { AdminIncident, CustomerIncident, IncidentStatus, RealGate } from './lib/types';
 
 type Props =
@@ -41,7 +41,7 @@ function IncidentRow({ incident }: { incident: CustomerIncident }) {
   );
 }
 
-function CustomerView({ companyId, gates = [] }: { companyId: string; gates: RealGate[] }) {
+function CustomerView({ companyId }: { companyId: string }) {
   const [gateId, setGateId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -49,6 +49,8 @@ function CustomerView({ companyId, gates = [] }: { companyId: string; gates: Rea
   // One key per logical operation; persists across retries, resets after success.
   const idemKeyRef = useRef(crypto.randomUUID());
 
+  const gatesQ = useRealGates(companyId);
+  const gates = gatesQ.data ?? [];
   const incidentsQ = useCustomerIncidents(companyId);
   const { createIncident } = useIncidentMutations(companyId);
 
