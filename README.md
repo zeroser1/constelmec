@@ -18,7 +18,7 @@ Abrí la URL local que muestra Vite. Para instalar como PWA, publicá en un domi
 
 ## Estructura
 - `src/`: panel técnico y portal cliente con flujos de demostración.
-- `public/manifest.webmanifest`, `public/icon.svg`, `public/sw.js`: identidad PWA y caché de shell público.
+- `public/manifest.webmanifest`, `public/constelmec-logo.png`, `public/sw.js`: identidad PWA y caché de shell público.
 - `supabase/migrations/`: migración SQL inicial **no aplicada**; requiere revisión de seguridad y pruebas.
 - `docs/SECURITY.md`: límites de seguridad y requisitos antes de producción.
 - `docs/ROADMAP.md`: avance y pendientes.

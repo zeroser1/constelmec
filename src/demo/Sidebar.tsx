@@ -6,7 +6,7 @@ export default function Sidebar({ demo }: { demo: DemoState }) {
   const { role, selected, gates, chooseGate, setSelected, setMobileMenu, showMessage, mobileMenu } = demo;
   return (
     <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
-      <div className="brand"><div className="brand-icon"><span className="brand-mark" aria-hidden="true" /></div><div><strong>CONSTELMEC</strong><small>MAINTENANCE</small></div></div>
+      <div className="brand"><img className="constelmec-brand-image" src="/constelmec-logo.png" alt="" /><div><strong>CONSTELMEC</strong><small>MAINTENANCE</small></div></div>
       <div className="workspace"><div className="workspace-logo"><Building2 size={19} /></div><div><strong>Empresa de ejemplo</strong><small>Entorno de demostración</small></div><ChevronDown size={16} /></div>
       <div className="nav-label">ESPACIO DE TRABAJO</div>
       <button className={!selected ? 'nav active' : 'nav'} onClick={() => { setSelected(null); setMobileMenu(false); }}><LayoutDashboard size={19} /> Panel general</button>
