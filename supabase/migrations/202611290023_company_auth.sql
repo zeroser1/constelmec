@@ -303,10 +303,14 @@ begin
 end $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 8. tech_create_spontaneous_order — DEV body:
---    • profile lookup by user_id only (no company_id — profile may be from home company)
---    • reuse in_progress orders always; scheduled only if same-day (no future-date reuse)
---    • double-checked advisory lock prevents duplicate creation under concurrent load
+-- 8. tech_create_spontaneous_order — DEV body (exact):
+--    • No profile lookup; assigned_technician_id = NULL (avoids FK violation:
+--      service_orders_assigned_technician_id_company_id_fkey requires
+--      (assigned_technician_id, company_id) to exist in technician_profiles — a tech
+--      registered under a different home company would violate it)
+--    • No service_order_technicians insert; authorship recorded at visit start
+--    • Reuse in_progress always; scheduled only same-day (no future-date reuse)
+--    • Double-checked advisory lock prevents duplicate creation under concurrent load
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_create_spontaneous_order(p_gate_id uuid, p_service_type text DEFAULT 'preventive'::text)
@@ -315,7 +319,7 @@ CREATE OR REPLACE FUNCTION public.tech_create_spontaneous_order(p_gate_id uuid, 
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare v_gate public.gates%rowtype; v_tech uuid; v_order uuid;
+declare v_gate public.gates%rowtype; v_order uuid;
 begin
   if auth.uid() is null then raise exception 'Autenticación requerida' using errcode='42501'; end if;
   select * into v_gate from public.gates where id=p_gate_id and active=true;
@@ -324,12 +328,6 @@ begin
   then raise exception 'Técnico sin acceso a este cliente' using errcode='42501'; end if;
   if p_service_type not in ('preventive','corrective','emergency')
   then raise exception 'Tipo de servicio inválido'; end if;
-  -- Profile lookup by user_id only: technician may have been registered in a different company
-  select t.id into v_tech
-  from public.technician_profiles t
-  where t.user_id = auth.uid() and t.active = true
-  limit 1;
-  if v_tech is null then raise exception 'Perfil técnico no encontrado' using errcode='42501'; end if;
   -- Fast path: in_progress always; scheduled only same-day (no future-date reuse)
   select o.id into v_order
   from public.service_orders o
@@ -350,12 +348,10 @@ begin
   order by case when o.status='in_progress' then 0 else 1 end, o.created_at desc
   limit 1;
   if v_order is not null then return v_order; end if;
-  -- Create new order and record authorship in service_order_technicians
+  -- Create new order: assigned_technician_id NULL (authorship recorded at visit start)
   insert into public.service_orders(company_id,facility_id,gate_id,assigned_technician_id,service_type,status,scheduled_start,scheduled_end,notes)
-  values(v_gate.company_id,v_gate.facility_id,p_gate_id,v_tech,p_service_type,'scheduled',now(),now()+interval '2 hours','Iniciada espontáneamente por técnico')
+  values(v_gate.company_id,v_gate.facility_id,p_gate_id,NULL,p_service_type,'scheduled',now(),now()+interval '2 hours','Iniciada espontáneamente por técnico')
   returning id into v_order;
-  insert into public.service_order_technicians(service_order_id,technician_id,company_id,role)
-  values(v_order,v_tech,v_gate.company_id,'lead');
   return v_order;
 end $function$;
 
