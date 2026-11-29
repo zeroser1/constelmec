@@ -15,10 +15,13 @@ const CREDS = {
 
 const HAS_CREDS = Boolean(CREDS.admin.email && CREDS.company_admin.email && CREDS.customer.email && CREDS.tech.email);
 
-// QA-03: guard — suite must run against DEV, never production
+// QA-03: strict guard — both vars must be set AND must point to DEV, never production
 const SUPABASE_URL      = process.env.VITE_SUPABASE_URL      ?? '';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? '';
-if (SUPABASE_URL && !SUPABASE_URL.includes('aohagfdnfsvsvdyeicjo')) {
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  throw new Error('VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY must be set in .env.local');
+}
+if (!SUPABASE_URL.includes('aohagfdnfsvsvdyeicjo')) {
   throw new Error(`Suite must run against DEV (aohagfdnfsvsvdyeicjo). Got: ${SUPABASE_URL}`);
 }
 
@@ -226,6 +229,64 @@ test.describe.serial('Incidents & Notifications — real DEV', () => {
     expect(err2).toBeNull();
     expect(typeof id1).toBe('string');
     expect(id1).toEqual(id2); // idempotency: same key → same incident returned
+
+    await sb.auth.signOut();
+  });
+
+  // ── 10b. Same key, different payload → strict rejection ─────────────────
+
+  test('idempotency: same key with different payload is rejected with error 22023', async () => {
+    // ChatGPT item 7: the RPC enforces strict idempotency — same key + different data
+    // raises ERRCODE 22023, not silently returns the original. This prevents payload-
+    // substitution attacks while still allowing safe retries of identical requests.
+    const { createClient } = await import('@supabase/supabase-js');
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const { data: authData, error: authErr } = await sb.auth.signInWithPassword({
+      email: CREDS.customer.email, password: CREDS.customer.pass,
+    });
+    expect(authErr).toBeNull();
+    expect(authData.session).not.toBeNull();
+
+    const { data: membership, error: memErr } = await sb
+      .from('memberships').select('company_id')
+      .eq('user_id', authData.session!.user.id).eq('active', true).single();
+    expect(memErr).toBeNull();
+    const { data: gate, error: gateErr } = await sb
+      .from('gates').select('id')
+      .eq('company_id', membership!.company_id).eq('active', true).limit(1).single();
+    expect(gateErr).toBeNull();
+
+    // Use a unique key per run (different from test 11's key)
+    const idemBase = (TS + 1).toString(16).padStart(12, '0');
+    const fixedKey = `${idemBase.slice(0,8)}-${idemBase.slice(8)}-4000-b000-0000deadbeef`;
+    const baseArgs = {
+      p_company_id:      membership!.company_id,
+      p_gate_id:         gate!.id,
+      p_idempotency_key: fixedKey,
+    };
+
+    // First call: creates the incident with title A
+    const { data: id1, error: err1 } = await sb.rpc('customer_create_incident', {
+      ...baseArgs,
+      p_title:       `Idem-payload-A ${TS}`,
+      p_description: 'Primera descripción. Favor ignorar.',
+    });
+    // Second call: same key, different title B — RPC must REJECT with 22023
+    const { data: id2, error: err2 } = await sb.rpc('customer_create_incident', {
+      ...baseArgs,
+      p_title:       `Idem-payload-B ${TS}`,
+      p_description: 'Segunda descripción diferente. Favor ignorar.',
+    });
+
+    expect(err1).toBeNull();
+    expect(typeof id1).toBe('string'); // first call created an incident
+
+    // Strict idempotency: same key + different payload → error, not silent acceptance
+    expect(err2).not.toBeNull();
+    expect(err2?.code).toBe('22023');
+    expect(err2?.message).toContain('datos distintos');
+    expect(id2).toBeNull(); // no incident returned on rejection
 
     await sb.auth.signOut();
   });

@@ -2,12 +2,12 @@ import './incidents.css';
 import { useState, useRef } from 'react';
 import { AlertTriangle, CheckCircle, Link, XCircle } from 'lucide-react';
 import { useCustomerIncidents, useAdminIncidents, useTechIncidents, useIncidentMutations, useRealGates } from './hooks/useRealData';
-import type { AdminIncident, CustomerIncident, IncidentStatus, RealGate } from './lib/types';
+import type { AdminIncident, CustomerIncident, IncidentStatus } from './lib/types';
 
 type Props =
-  | { role: 'customer'; companyId: string; userId: string; gates?: RealGate[] }
-  | { role: 'admin';    companyId: string; userId: string; gates?: RealGate[] }
-  | { role: 'tech';     companyId: string; userId: string; gates?: RealGate[] };
+  | { role: 'customer'; companyId: string; userId: string }
+  | { role: 'admin';    companyId: string; userId: string }
+  | { role: 'tech';     companyId: string; userId: string };
 
 const statusLabel: Record<IncidentStatus, string> = {
   open: 'Abierto',
@@ -237,8 +237,8 @@ function TechView({ companyId }: { companyId: string }) {
   );
 }
 
-export default function IncidentPanel({ role, companyId, userId: _userId, gates = [] }: Props & { gates?: RealGate[] }) {
-  if (role === 'customer') return <CustomerView companyId={companyId} gates={gates} />;
+export default function IncidentPanel({ role, companyId, userId: _userId }: Props) {
+  if (role === 'customer') return <CustomerView companyId={companyId} />;
   if (role === 'admin')    return <AdminView companyId={companyId} />;
   return <TechView companyId={companyId} />;
 }
