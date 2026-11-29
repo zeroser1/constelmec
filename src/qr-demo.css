@@ -11,3 +11,4 @@
 
 .qr-photo-credit{font-size:10px!important;color:#718093!important;line-height:1.4;margin:6px 2px 12px!important}.qr-photo-credit a{color:#52677e;text-decoration:underline}.qr-gate-visual img{object-fit:cover;display:block}
 @media(max-width:359px){.qr-gate-visual{max-height:200px!important}}
+@media(max-height:700px){.qr-gate-visual{max-height:220px}}
