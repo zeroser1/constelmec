@@ -1,16 +1,18 @@
--- Migration 023: Company-based tech authorization
--- Purpose: replace service_order_technicians JOIN as auth gate with tech_can_access_company.
---   • tech_start_pilot_order + tech_finish_pilot_order: exact DEV bodies (ChatGPT-verified)
---   • tech_save_pilot_control + tech_save_pilot_correction + tech_get_pilot_progress:
---     PROD bodies with auth fixes only (B-01: remove responsible_user_id, B-02: add inspection_visit_id)
---     NOT adding repair/corrected_note dependencies (those don't exist in PROD yet)
---   • tech_create_spontaneous_order: company-based auth, keeps SOT INSERT for authorship
---   • service_order_technicians is KEPT for authorship/historical tracking
---   • All RPC signatures preserved exactly (no frontend overload issues)
--- Reviewed by ChatGPT: NO-GO on v1 (B-01/B-02/B-03/M-01). This is v2 with all fixes applied.
+-- Migration 023: Company-based tech authorization — v3
+-- Reconciles PROD with DEV for the full inspection circuit.
+-- FOR PROD ONLY: ChatGPT will not apply RPCs that DEV already has in advanced form.
+-- v1: NO-GO (B-01..B-03/M-01). v2: NO-GO (B-04/B-05/M-02/M-03). v3: all addressed.
+--
+-- B-04: tech_create_spontaneous_order status check covers in_progress+scheduled
+-- B-05: tech_assigned_to_gate updated to DEV body (delegates to tech_can_access_company)
+-- M-02: service_orders_member_read replaced with DEV's admin+customer+tech body
+-- M-03: tech_live_heartbeat, admin_schedule_service_order, photo slot/confirm reconciled
+-- 8 RLS policies reconciled: companies, facilities, gates, visits,
+--   inspection_controls, inspection_corrections, service_orders, customer_observations
+-- tech_get_pilot_progress: added v.company_id/gate_id match (ChatGPT directive)
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 0. Ensure tech_can_access_company exists (defined in 022 — idempotent)
+-- 0. app_private.tech_can_access_company (idempotent — same as migration 022)
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION app_private.tech_can_access_company(p_company uuid)
@@ -35,18 +37,105 @@ REVOKE ALL ON FUNCTION app_private.tech_can_access_company(uuid) FROM public, an
 GRANT EXECUTE ON FUNCTION app_private.tech_can_access_company(uuid) TO authenticated;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 1. RLS: service_orders — tech read access by company
+-- 1. app_private.tech_assigned_to_gate — B-05: DEV body (delegates to tech_can_access_company)
 -- ══════════════════════════════════════════════════════════════════════════════
 
+CREATE OR REPLACE FUNCTION app_private.tech_assigned_to_gate(p_company uuid, p_gate uuid)
+RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $function$
+  select app_private.tech_can_access_company(p_company)
+     and exists (
+       select 1 from public.gates g
+       where g.id = p_gate and g.company_id = p_company
+     );
+$function$;
+REVOKE ALL ON FUNCTION app_private.tech_assigned_to_gate(uuid, uuid) FROM public, anon;
+GRANT EXECUTE ON FUNCTION app_private.tech_assigned_to_gate(uuid, uuid) TO authenticated;
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- 2. RLS policies — 8 reconciliations (M-02 / ChatGPT-verified DEV bodies)
+-- ══════════════════════════════════════════════════════════════════════════════
+
+-- companies (uses table PK 'id' as company identifier)
+DROP POLICY IF EXISTS companies_read ON public.companies;
+CREATE POLICY companies_read ON public.companies
+  FOR SELECT TO authenticated
+  USING (
+    app_private.has_membership(id, ARRAY['admin'::public.member_role, 'customer'::public.member_role])
+    OR app_private.tech_can_access_company(id)
+    OR app_private.is_platform_admin()
+  );
+
+-- facilities
+DROP POLICY IF EXISTS facilities_read ON public.facilities;
+CREATE POLICY facilities_read ON public.facilities
+  FOR SELECT TO authenticated
+  USING (
+    app_private.has_membership(company_id, ARRAY['admin'::public.member_role, 'customer'::public.member_role])
+    OR app_private.tech_can_access_company(company_id)
+    OR app_private.is_platform_admin()
+  );
+
+-- gates
+DROP POLICY IF EXISTS gates_read ON public.gates;
+CREATE POLICY gates_read ON public.gates
+  FOR SELECT TO authenticated
+  USING (
+    app_private.has_membership(company_id, ARRAY['admin'::public.member_role, 'customer'::public.member_role])
+    OR app_private.tech_can_access_company(company_id)
+    OR app_private.is_platform_admin()
+  );
+
+-- visits
+DROP POLICY IF EXISTS visits_read ON public.visits;
+CREATE POLICY visits_read ON public.visits
+  FOR SELECT TO authenticated
+  USING (
+    app_private.has_membership(company_id, ARRAY['admin'::public.member_role, 'customer'::public.member_role])
+    OR app_private.tech_can_access_company(company_id)
+    OR app_private.is_platform_admin()
+  );
+
+-- inspection_controls
+DROP POLICY IF EXISTS controls_read ON public.inspection_controls;
+CREATE POLICY controls_read ON public.inspection_controls
+  FOR SELECT TO authenticated
+  USING (
+    app_private.has_membership(company_id, ARRAY['admin'::public.member_role, 'customer'::public.member_role])
+    OR app_private.tech_can_access_company(company_id)
+    OR app_private.is_platform_admin()
+  );
+
+-- inspection_corrections
+DROP POLICY IF EXISTS corrections_read ON public.inspection_corrections;
+CREATE POLICY corrections_read ON public.inspection_corrections
+  FOR SELECT TO authenticated
+  USING (
+    app_private.has_membership(company_id, ARRAY['admin'::public.member_role, 'customer'::public.member_role])
+    OR app_private.tech_can_access_company(company_id)
+    OR app_private.is_platform_admin()
+  );
+
+-- service_orders: replace member_read (drop tech_read too if exists from v1/v2)
 DROP POLICY IF EXISTS service_orders_tech_read ON public.service_orders;
-CREATE POLICY service_orders_tech_read
-  ON public.service_orders
-  FOR SELECT
-  TO authenticated
-  USING (app_private.tech_can_access_company(company_id));
+DROP POLICY IF EXISTS service_orders_member_read ON public.service_orders;
+CREATE POLICY service_orders_member_read ON public.service_orders
+  FOR SELECT TO authenticated
+  USING (
+    app_private.has_membership(company_id, ARRAY['admin'::public.member_role, 'customer'::public.member_role])
+    OR app_private.tech_can_access_company(company_id)
+  );
+-- service_orders_admin_read is preserved intact.
+
+-- customer_observations (uses can_read_company_data defined in migration 022)
+DROP POLICY IF EXISTS observations_read ON public.customer_observations;
+CREATE POLICY observations_read ON public.customer_observations
+  FOR SELECT TO authenticated
+  USING (app_private.can_read_company_data(company_id));
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 2. tech_start_pilot_order — DEV body (uses tech_assigned_to_gate, exists in PROD)
+-- 3. tech_start_pilot_order — DEV body (uses tech_assigned_to_gate + visit integrity)
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_start_pilot_order(p_order_id uuid)
@@ -66,7 +155,6 @@ begin
   if not found then
     raise exception 'Orden no autorizada o no disponible' using errcode='42501';
   end if;
-
   visit := target.inspection_visit_id;
   if visit is null then
     insert into public.visits(company_id,gate_id,status,responsible_user_id,started_at)
@@ -85,7 +173,7 @@ end;
 $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 3. tech_finish_pilot_order — DEV body (removes responsible_user_id, adds inspection_visit_id)
+-- 4. tech_finish_pilot_order — DEV body (B-01: no responsible_user_id; B-02: visit integrity)
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_finish_pilot_order(p_order_id uuid, p_visit_id uuid)
@@ -105,7 +193,7 @@ begin
    and o.inspection_visit_id=p_visit_id
    and o.status='in_progress'
    and exists(select 1 from public.memberships m where m.user_id=auth.uid() and m.company_id=o.company_id and m.role='technician' and m.active)
- for update of o;
+ for update of o, v;
  if v_company is null then raise exception 'Inspección no autorizada' using errcode='42501'; end if;
  if (select count(distinct control_key) from public.inspection_controls
      where visit_id=p_visit_id
@@ -116,8 +204,8 @@ begin
 end $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 4. tech_save_pilot_control — PROD body, auth fixes: B-01 (remove responsible_user_id),
---    B-02 (add inspection_visit_id check). Signature unchanged (6 params). No repair deps.
+-- 5. tech_save_pilot_control — PROD 6-param signature + B-01/B-02/B-03 fixes
+--    No inspection_repairs dependency (not in PROD)
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_save_pilot_control(p_order_id uuid, p_visit_id uuid, p_key text, p_label text, p_result control_result, p_note text DEFAULT NULL::text)
@@ -155,7 +243,7 @@ begin
 end $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 5. tech_save_pilot_correction — PROD body, same auth fixes. Signature unchanged (5 params).
+-- 6. tech_save_pilot_correction — PROD 5-param signature + same auth fixes
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_save_pilot_correction(p_order_id uuid, p_visit_id uuid, p_key text, p_result control_result, p_reason text)
@@ -187,8 +275,7 @@ begin
 end $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 6. tech_get_pilot_progress — PROD body, auth fix only: remove SOT+responsible_user_id,
---    add tech_can_access_company + membership check. No repairs (not in PROD yet).
+-- 7. tech_get_pilot_progress — PROD body + auth fix + company_id/gate_id match
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_get_pilot_progress(p_order_id uuid)
@@ -206,6 +293,8 @@ begin
  where o.id=p_order_id
    and v.status='in_progress'
    and o.status='in_progress'
+   and v.company_id=o.company_id
+   and v.gate_id=o.gate_id
    and exists(select 1 from public.memberships m where m.user_id=auth.uid() and m.company_id=o.company_id and m.role='technician' and m.active)
  limit 1;
  if not found then return null; end if;
@@ -214,7 +303,8 @@ begin
 end $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 7. tech_create_spontaneous_order — company-based auth; keeps SOT INSERT for authorship
+-- 8. tech_create_spontaneous_order — B-04: status covers in_progress+scheduled;
+--    double-checked advisory lock prevents duplicate orders under concurrent load
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_create_spontaneous_order(p_gate_id uuid, p_service_type text DEFAULT 'preventive'::text)
@@ -232,16 +322,15 @@ begin
   then raise exception 'Técnico sin acceso a este cliente' using errcode='42501'; end if;
   if p_service_type not in ('preventive','corrective','emergency')
   then raise exception 'Tipo de servicio inválido'; end if;
-  -- Get tech profile for authorship tracking
   select t.id into v_tech
   from public.technician_profiles t
   where t.user_id = auth.uid() and t.company_id = v_gate.company_id and t.active = true
   limit 1;
   if v_tech is null then raise exception 'Perfil técnico no encontrado' using errcode='42501'; end if;
-  -- Fast path: return existing in_progress order (no lock needed for common case)
+  -- Fast path: return existing active order without locking (common case)
   select o.id into v_order
   from public.service_orders o
-  where o.gate_id = p_gate_id and o.status = 'in_progress'
+  where o.gate_id = p_gate_id and o.status in ('in_progress','scheduled')
   order by o.created_at desc limit 1;
   if v_order is not null then return v_order; end if;
   -- Slow path: serialize concurrent creation for the same gate
@@ -249,7 +338,7 @@ begin
   -- Re-check inside lock (another concurrent call may have created one while we waited)
   select o.id into v_order
   from public.service_orders o
-  where o.gate_id = p_gate_id and o.status = 'in_progress'
+  where o.gate_id = p_gate_id and o.status in ('in_progress','scheduled')
   order by o.created_at desc limit 1;
   if v_order is not null then return v_order; end if;
   -- Create new order and record authorship in service_order_technicians
@@ -262,7 +351,161 @@ begin
 end $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- Permissions (unchanged — same grants as migration 016)
+-- 9. tech_live_heartbeat — M-03: DEV body
+-- ══════════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.tech_live_heartbeat(p_order_id uuid, p_visit_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_company uuid;
+begin
+ if auth.uid() is null then raise exception 'No autenticado' using errcode='42501'; end if;
+ select v.company_id into v_company
+ from public.visits v
+ join public.service_orders o on o.inspection_visit_id=v.id and o.id=p_order_id
+ join public.companies access_company on access_company.id = o.company_id and app_private.tech_can_access_company(o.company_id)
+ where v.id=p_visit_id
+   and v.status::text='in_progress' and o.status='in_progress'
+   and v.company_id=o.company_id
+   and exists(select 1 from public.memberships m where m.user_id=auth.uid() and m.company_id=o.company_id and m.role='technician' and m.active);
+ if v_company is null then raise exception 'Inspección no activa o sin autorización' using errcode='42501'; end if;
+ insert into public.live_inspection_heartbeats(visit_id,order_id,company_id,user_id,last_seen_at)
+ values(p_visit_id,p_order_id,v_company,auth.uid(),now())
+ on conflict(visit_id,user_id) do update set last_seen_at=excluded.last_seen_at;
+end $function$;
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- 10. admin_schedule_service_order — M-03: DEV body
+-- ══════════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.admin_schedule_service_order(p_company_id uuid, p_order_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_status text;
+begin
+  if not (app_private.is_platform_admin()
+      or app_private.has_membership(p_company_id, array['admin']::public.member_role[])) then
+    raise exception 'permission denied' using errcode = '42501';
+  end if;
+  select status into v_status from public.service_orders
+  where id = p_order_id and company_id = p_company_id for update;
+  if not found then
+    raise exception 'service order not found in this company' using errcode = 'P0002';
+  end if;
+  if v_status = 'scheduled' then return; end if;
+  if v_status <> 'unassigned' then
+    raise exception 'cannot schedule a % order; only unassigned orders can transition to scheduled',
+      v_status using errcode = 'P0001';
+  end if;
+  update public.service_orders set status = 'scheduled'
+  where id = p_order_id and company_id = p_company_id;
+  insert into public.audit_events
+    (company_id, actor_user_id, event_type, event_payload, idempotency_key)
+  values (p_company_id, auth.uid(), 'order_scheduled',
+          jsonb_build_object('order_id',p_order_id,'assignment_model','company'),
+          gen_random_uuid());
+end;
+$function$;
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- 11. tech_request_maintenance_photo_slot — M-03: DEV body (verbatim from DEV)
+-- ══════════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.tech_request_maintenance_photo_slot(p_company_id uuid, p_order_id uuid, p_visit_id uuid, p_control_key text, p_phase text, p_mime_type text, p_file_size_bytes bigint, p_original_filename text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_order public.service_orders%rowtype;
+  v_visit public.visits%rowtype;
+  v_id uuid := gen_random_uuid();
+  v_ext text;
+  v_path text;
+begin
+  if not app_private.tech_can_access_company(p_company_id) then
+    raise exception 'Technician not enabled for company' using errcode='42501';
+  end if;
+  if p_phase not in ('inspection','fault','correction') then raise exception 'Invalid photo phase'; end if;
+  if p_mime_type not in ('image/jpeg','image/png','image/webp','image/heic','image/heif') then raise exception 'Invalid MIME type'; end if;
+  if p_file_size_bytes is null or p_file_size_bytes < 1 or p_file_size_bytes > 10485760 then raise exception 'File size exceeds allowed limit'; end if;
+  if nullif(btrim(p_original_filename),'') is null or length(p_original_filename)>255 then raise exception 'Invalid filename'; end if;
+  select * into v_order from public.service_orders
+  where id=p_order_id and company_id=p_company_id for update;
+  if not found or v_order.status <> 'in_progress'
+      or v_order.inspection_visit_id is distinct from p_visit_id then
+    raise exception 'Order is not an active inspection';
+  end if;
+  select * into v_visit from public.visits
+  where id=p_visit_id and company_id=p_company_id
+    and gate_id=v_order.gate_id and status='in_progress';
+  if not found then raise exception 'Visit not active or mismatched'; end if;
+  v_ext := case p_mime_type
+    when 'image/jpeg' then 'jpg'
+    when 'image/png' then 'png'
+    when 'image/webp' then 'webp'
+    when 'image/heic' then 'heic' else 'heif' end;
+  v_path := p_company_id::text||'/'||v_order.gate_id::text||'/'||
+            p_order_id::text||'/'||p_visit_id::text||'/'||v_id::text||'.'||v_ext;
+  insert into public.maintenance_photos
+    (id,company_id,gate_id,service_order_id,visit_id,control_key,phase,
+     storage_path,mime_type,original_filename,file_size_bytes,uploaded_by)
+  values
+    (v_id,p_company_id,v_order.gate_id,p_order_id,p_visit_id,
+     nullif(btrim(p_control_key),''),p_phase,v_path,p_mime_type,
+     p_original_filename,p_file_size_bytes,auth.uid());
+  return jsonb_build_object('photo_id',v_id,'storage_path',v_path,'bucket','maintenance-evidence');
+end;
+$function$;
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- 12. tech_confirm_maintenance_photo — M-03: DEV body (verbatim from DEV)
+-- ══════════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.tech_confirm_maintenance_photo(p_photo_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare p public.maintenance_photos%rowtype; obj storage.objects%rowtype;
+begin
+  select * into p from public.maintenance_photos
+  where id=p_photo_id and uploaded_by=auth.uid() for update;
+  if not found then raise exception 'Photo reservation not found'; end if;
+  if not app_private.tech_can_access_company(p.company_id) then
+    raise exception 'Technician no longer enabled for company' using errcode='42501';
+  end if;
+  if p.upload_status='confirmed' then return; end if;
+  perform 1 from public.service_orders o
+    join public.visits v on v.id=p.visit_id and v.company_id=p.company_id
+      and v.gate_id=p.gate_id
+    where o.id=p.service_order_id and o.inspection_visit_id=v.id
+      and o.company_id=p.company_id and o.gate_id=p.gate_id
+      and o.status='in_progress' and v.status='in_progress'
+    for update of o;
+  if not found then raise exception 'Inspection closed'; end if;
+  select * into obj from storage.objects
+  where bucket_id='maintenance-evidence' and name=p.storage_path;
+  if not found then raise exception 'File not uploaded'; end if;
+  if coalesce((obj.metadata->>'size')::bigint,-1) <> p.file_size_bytes then
+    raise exception 'Uploaded file size mismatch';
+  end if;
+  update public.maintenance_photos
+    set upload_status='confirmed',storage_confirmed_at=now()
+    where id=p_photo_id;
+end;
+$function$;
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- Permissions
 -- ══════════════════════════════════════════════════════════════════════════════
 
 REVOKE EXECUTE ON FUNCTION public.tech_start_pilot_order(uuid) FROM public, anon;
@@ -282,3 +525,15 @@ GRANT  EXECUTE ON FUNCTION public.tech_get_pilot_progress(uuid) TO authenticated
 
 REVOKE EXECUTE ON FUNCTION public.tech_create_spontaneous_order(uuid, text) FROM public, anon;
 GRANT  EXECUTE ON FUNCTION public.tech_create_spontaneous_order(uuid, text) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.tech_live_heartbeat(uuid, uuid) FROM public, anon;
+GRANT  EXECUTE ON FUNCTION public.tech_live_heartbeat(uuid, uuid) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.admin_schedule_service_order(uuid, uuid) FROM public, anon;
+GRANT  EXECUTE ON FUNCTION public.admin_schedule_service_order(uuid, uuid) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.tech_request_maintenance_photo_slot(uuid, uuid, uuid, text, text, text, bigint, text) FROM public, anon;
+GRANT  EXECUTE ON FUNCTION public.tech_request_maintenance_photo_slot(uuid, uuid, uuid, text, text, text, bigint, text) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.tech_confirm_maintenance_photo(uuid) FROM public, anon;
+GRANT  EXECUTE ON FUNCTION public.tech_confirm_maintenance_photo(uuid) TO authenticated;
