@@ -11,7 +11,7 @@ type Props = {
 export default function DemoLogin({ loginRole, setLoginRole, onEnter }: Props) {
   return (
     <div className="login-screen">
-      <div className="login-brand"><span className="login-symbol" aria-hidden="true" /><span>CONSTELMEC</span></div>
+      <div className="login-brand"><img className="constelmec-brand-image" src="/constelmec-logo.png" alt="" /><span>CONSTELMEC</span></div>
       <main className="login-panel">
         <div className="login-kicker">PLATAFORMA DE MANTENIMIENTO</div>
         <h1>Bienvenido</h1>
