@@ -303,8 +303,10 @@ begin
 end $function$;
 
 -- ══════════════════════════════════════════════════════════════════════════════
--- 8. tech_create_spontaneous_order — B-04: status covers in_progress+scheduled;
---    double-checked advisory lock prevents duplicate orders under concurrent load
+-- 8. tech_create_spontaneous_order — DEV body:
+--    • profile lookup by user_id only (no company_id — profile may be from home company)
+--    • reuse in_progress orders always; scheduled only if same-day (no future-date reuse)
+--    • double-checked advisory lock prevents duplicate creation under concurrent load
 -- ══════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.tech_create_spontaneous_order(p_gate_id uuid, p_service_type text DEFAULT 'preventive'::text)
@@ -322,24 +324,31 @@ begin
   then raise exception 'Técnico sin acceso a este cliente' using errcode='42501'; end if;
   if p_service_type not in ('preventive','corrective','emergency')
   then raise exception 'Tipo de servicio inválido'; end if;
+  -- Profile lookup by user_id only: technician may have been registered in a different company
   select t.id into v_tech
   from public.technician_profiles t
-  where t.user_id = auth.uid() and t.company_id = v_gate.company_id and t.active = true
+  where t.user_id = auth.uid() and t.active = true
   limit 1;
   if v_tech is null then raise exception 'Perfil técnico no encontrado' using errcode='42501'; end if;
-  -- Fast path: return existing active order without locking (common case)
+  -- Fast path: in_progress always; scheduled only same-day (no future-date reuse)
   select o.id into v_order
   from public.service_orders o
-  where o.gate_id = p_gate_id and o.status in ('in_progress','scheduled')
-  order by o.created_at desc limit 1;
+  where o.gate_id = p_gate_id
+    and (o.status = 'in_progress'
+         or (o.status = 'scheduled' and o.scheduled_start::date = current_date))
+  order by case when o.status='in_progress' then 0 else 1 end, o.created_at desc
+  limit 1;
   if v_order is not null then return v_order; end if;
   -- Slow path: serialize concurrent creation for the same gate
   perform pg_advisory_xact_lock(hashtext(p_gate_id::text));
-  -- Re-check inside lock (another concurrent call may have created one while we waited)
+  -- Re-check inside lock with same same-day constraint
   select o.id into v_order
   from public.service_orders o
-  where o.gate_id = p_gate_id and o.status in ('in_progress','scheduled')
-  order by o.created_at desc limit 1;
+  where o.gate_id = p_gate_id
+    and (o.status = 'in_progress'
+         or (o.status = 'scheduled' and o.scheduled_start::date = current_date))
+  order by case when o.status='in_progress' then 0 else 1 end, o.created_at desc
+  limit 1;
   if v_order is not null then return v_order; end if;
   -- Create new order and record authorship in service_order_technicians
   insert into public.service_orders(company_id,facility_id,gate_id,assigned_technician_id,service_type,status,scheduled_start,scheduled_end,notes)
@@ -537,3 +546,45 @@ GRANT  EXECUTE ON FUNCTION public.tech_request_maintenance_photo_slot(uuid, uuid
 
 REVOKE EXECUTE ON FUNCTION public.tech_confirm_maintenance_photo(uuid) FROM public, anon;
 GRANT  EXECUTE ON FUNCTION public.tech_confirm_maintenance_photo(uuid) TO authenticated;
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- 13. app_private.can_upload_maintenance_photo — Storage helper: DEV body
+--     (checks tech_can_access_company + active inspection; replaces PROD body)
+-- ══════════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION app_private.can_upload_maintenance_photo(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select exists(
+ select 1 from public.maintenance_photos p
+ join public.service_orders so on so.id=p.service_order_id and so.company_id=p.company_id and so.gate_id=p.gate_id
+ join public.visits v on v.id=p.visit_id and v.id=so.inspection_visit_id and v.company_id=p.company_id and v.gate_id=p.gate_id
+ where p.storage_path=p_path and p.uploaded_by=(select auth.uid()) and p.upload_status='pending'
+ and so.status='in_progress' and v.status='in_progress'
+ and app_private.tech_can_access_company(p.company_id)
+ )
+$function$;
+REVOKE ALL ON FUNCTION app_private.can_upload_maintenance_photo(text) FROM public, anon;
+GRANT EXECUTE ON FUNCTION app_private.can_upload_maintenance_photo(text) TO authenticated;
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- 14. app_private.can_upload_observation_attachment — Storage helper: DEV body
+--     (uses can_read_company_data so tech assignment revocation also blocks uploads)
+-- ══════════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION app_private.can_upload_observation_attachment(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select exists(
+ select 1 from public.observation_attachments a
+ where a.storage_path=p_path and a.uploaded_by=(select auth.uid()) and a.upload_status='pending'
+ and app_private.can_read_company_data(a.company_id))
+$function$;
+REVOKE ALL ON FUNCTION app_private.can_upload_observation_attachment(text) FROM public, anon;
+GRANT EXECUTE ON FUNCTION app_private.can_upload_observation_attachment(text) TO authenticated;
