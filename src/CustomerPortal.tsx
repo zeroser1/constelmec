@@ -1,7 +1,8 @@
-import {useQuery} from '@tanstack/react-query';
+import InspectionLiveSummary from './components/InspectionLiveSummary';
+import {useLiveInspectionProgress,type LiveInspection} from './hooks/useInspectionProgress';
 import GateHistory from './GateHistory';
-import {supabase} from './lib/supabase';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import {useQueryClient} from '@tanstack/react-query';
 import {AlertTriangle,ArrowLeft,CheckCircle2,DoorOpen,FileText,HardHat,Send,ShieldAlert,Wrench} from 'lucide-react';
 import {useGateObservations,useObservationMutations,useRealGates,useVisits,useCompanyServiceOrders} from './hooks/useRealData';
 import type {RealGate} from './lib/types';
@@ -38,19 +39,11 @@ function fmt(iso: string) {
   return new Date(iso).toLocaleDateString('es-AR', {day: '2-digit', month: '2-digit', year: 'numeric'});
 }
 
-type CustomerLiveJob={gate_id:string;technician_name:string;last_seen_at:string};
-function useCustomerLiveJobs(companyId:string){
- return useQuery({queryKey:['customer-live-jobs',companyId],queryFn:async()=>{
-  const {data,error}=await supabase!.rpc('monitor_live_inspections');
-  if(error)throw new Error(error.message);
-  return (data??[]) as CustomerLiveJob[];
- },refetchInterval:30000,refetchIntervalInBackground:false,staleTime:3000});
-}
-function CustomerWorkStatus({job,isLoading,isError}:{job:CustomerLiveJob|undefined;isLoading:boolean;isError:boolean}){
+function CustomerWorkStatus({job,isLoading,isError}:{job:LiveInspection|undefined;isLoading:boolean;isError:boolean}){
  if(isLoading)return <span role="status" style={{display:'inline-flex',alignItems:'center',gap:6,fontSize:13,color:'#64748b',padding:'7px 10px'}}>Verificando actividad…</span>;
  if(isError)return <span role="status" style={{display:'inline-flex',alignItems:'center',gap:6,fontSize:13,color:'#92400e',background:'#fef3c7',padding:'7px 10px',borderRadius:8}}>No se pudo verificar la actividad en tiempo real.</span>;
  if(!job)return null;
- const active=Date.now()-new Date(job.last_seen_at).getTime()<=60000;
+ const active=!!job.last_seen_at&&Date.now()-new Date(job.last_seen_at).getTime()<=60000;
  return <span role="status" style={{display:'inline-flex',alignItems:'center',gap:6,flexWrap:'wrap',fontSize:13,fontWeight:700,color:active?'#166534':'#92400e',background:active?'#dcfce7':'#fef3c7',padding:'7px 10px',borderRadius:8}}>
   {active?'● Mantenimiento en curso · Técnico trabajando':'● Mantenimiento en curso · Sin actividad reciente'}
   {job.technician_name&&<span style={{fontWeight:500}}> · {job.technician_name}</span>}
@@ -151,7 +144,14 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
 
 export default function CustomerPortal({companyId, userId, membership}: Props) {
   const gatesQ = useRealGates(companyId);
-  const liveQ = useCustomerLiveJobs(companyId);
+  const liveQ = useLiveInspectionProgress(companyId);
+  const queryClient = useQueryClient();
+  const activeOrderKey = liveQ.data?.map(job => job.order_id).sort().join(',');
+  useEffect(() => {
+    if (activeOrderKey === undefined) return;
+    void queryClient.invalidateQueries({ queryKey: ['company-service-orders', companyId] });
+    void queryClient.invalidateQueries({ queryKey: ['visits', companyId] });
+  }, [activeOrderKey, companyId, queryClient]);
   const activeForGate=(id:string)=>(liveQ.data??[]).find(j=>j.gate_id===id);
   const [selectedGate, setSelectedGate] = useState<RealGate | null>(null);
 
@@ -189,6 +189,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
         </span>
       </div>
       <CustomerWorkStatus job={activeForGate(selectedGate.id)} isLoading={liveQ.isLoading} isError={!!liveQ.error}/>
+      {activeForGate(selectedGate.id)&&<InspectionLiveSummary job={activeForGate(selectedGate.id)!}/>}
       <GateDetailPanel gate={selectedGate} companyId={companyId} userId={userId}/>
     </div>
   );

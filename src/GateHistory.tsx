@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {supabase} from './lib/supabase';
+import {inspectionTime,useInspectionTimeline} from './hooks/useInspectionProgress';
 type Correction={result:string;reason:string;date:string};
 type Control={key:string;label:string;result:string;note:string|null;original_result:string;original_note:string|null;corrections:Correction[]};
 type Visit={id:string;order_id:string|null;date:string;status:string;technician:string;controls:Control[]};
@@ -8,6 +9,8 @@ const fmt=(date:string)=>new Date(date).toLocaleString('es-AR',{timeZone:'Americ
 export default function GateHistory({gateId,orderId}:{gateId:string;orderId?:string}){
  const [items,setItems]=useState<Visit[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[open,setOpen]=useState<string|null>(null);
  useEffect(()=>{let active=true;setLoading(true);void(async()=>{const {data,error}=await supabase!.rpc('gate_inspection_history',{p_gate_id:gateId});if(!active)return;const visits=(data||[]) as Visit[];setItems(visits);setError(error?.message||'');setOpen(orderId?visits.find(v=>v.order_id===orderId)?.id||null:null);setLoading(false)})();return()=>{active=false}},[gateId,orderId]);
+ const timeline=useInspectionTimeline(open);
+ const checkedAt=new Map((timeline.data??[]).map(item=>[item.control_key,item.checked_at]));
  const ordered=orderId?items.filter(v=>v.order_id===orderId):items;
  return <section style={{padding:'12px 0',minWidth:0,overflowWrap:'anywhere'}} aria-label="Historial del portón">
  <h3>{orderId?'Registro de esta orden':'Historial de mantenimientos'}</h3>
@@ -21,6 +24,7 @@ export default function GateHistory({gateId,orderId}:{gateId:string;orderId?:str
  <small>Técnico: {v.technician} · {v.controls.length} controles · Visita {v.id.slice(0,8)}{v.order_id?' · Orden '+v.order_id.slice(0,8):''}</small>
  {open===v.id&&<div style={{marginTop:12}}>{v.controls.map(c=><div key={c.key} style={{borderTop:'1px solid #e2e8f0',padding:'10px 4px'}}>
  <strong>{c.label}</strong>
+ {checkedAt.has(c.key)&&<div>Chequeo: {inspectionTime(checkedAt.get(c.key)!)}</div>}
  <div style={{color:c.result==='fault'?'#b91c1c':'#334155'}}>Estado actual: {names[c.result]||c.result}</div>
  {c.original_result!==c.result&&<div>Estado inicial: {names[c.original_result]||c.original_result}</div>}
  {c.original_note&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',wordBreak:'break-word',margin:'4px 0'}}>Observación original: {c.original_note}</p>}

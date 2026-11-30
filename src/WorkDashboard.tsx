@@ -1,16 +1,10 @@
-import {useState} from 'react';
-import {useQuery} from '@tanstack/react-query';
+import {useEffect,useState} from 'react';
+import {useQueryClient} from '@tanstack/react-query';
 import {Activity,CalendarDays,CheckCircle2,Clock3,DoorOpen,HardHat,MapPin,ShieldAlert,Wrench} from 'lucide-react';
-import {supabase} from './lib/supabase';
+import InspectionLiveSummary from './components/InspectionLiveSummary';
+import {inspectionTime,useLiveInspectionProgress} from './hooks/useInspectionProgress';
 import GateHistory from './GateHistory';
 import type {ServiceOrder} from './AdminControl';
-
-type LiveRow={
- visit_id:string;order_id:string;company_id:string;company_name:string;
- gate_id:string;gate_code:string;gate_description:string;facility_name:string|null;
- technician_name:string;started_at:string;last_seen_at:string;
- controls_done:number;controls_total:number;
-};
 
 function todayKey(){
  const d=new Date();
@@ -34,18 +28,14 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
  const [subTab,setSubTab]=useState<SubTab>('active');
  const [historyGate,setHistoryGate]=useState<{gateId:string;orderId?:string}|null>(null);
 
- const liveQ=useQuery({
-  queryKey:['live-inspections','admin',companyId],
-  queryFn:async()=>{
-   const{data,error}=await supabase!.rpc('monitor_live_inspections');
-   if(error)throw new Error(error.message);
-   return(data??[]) as LiveRow[];
-  },
-  enabled:!!supabase,
-  refetchInterval:30000,
-  refetchIntervalInBackground:false,
-  staleTime:3000,
- });
+ const liveQ=useLiveInspectionProgress(companyId);
+ const queryClient=useQueryClient();
+ const activeOrderKey=liveQ.data?.map(row=>row.order_id).sort().join(',');
+ useEffect(()=>{
+  if(activeOrderKey===undefined)return;
+  void queryClient.invalidateQueries({queryKey:['platform-admin-data']});
+  void queryClient.invalidateQueries({queryKey:['admin-data']});
+ },[activeOrderKey,queryClient]);
 
  const liveByOrderId=new Map((liveQ.data??[]).map(r=>[r.order_id,r]));
  const now=Date.now();
@@ -138,9 +128,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
     {active.length===0&&<p className="work-empty">No hay mantenimientos activos en este momento.</p>}
     {active.map(o=>{
      const live=liveByOrderId.get(o.id);
-     const isConnected=live?now-new Date(live.last_seen_at).getTime()<=60000:false;
-     const done=live?Number(live.controls_done):0;
-     const total=live?Number(live.controls_total):8;
+     const isConnected=!!live?.last_seen_at&&now-new Date(live.last_seen_at).getTime()<=60000;
      const techName=live?.technician_name||(o.technician_profiles?`${o.technician_profiles.first_name} ${o.technician_profiles.last_name}`:'Sin técnico');
      return <article key={o.id} className="work-card" data-connection={isConnected?'connected':'delayed'}>
       <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',alignItems:'center',marginBottom:6}}>
@@ -150,16 +138,10 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
       <div style={{fontSize:13,display:'flex',flexWrap:'wrap',gap:'4px 16px',marginBottom:6}}>
        <span><HardHat size={12} style={{verticalAlign:'middle'}}/> {techName}</span>
        {o.facilities&&<span><MapPin size={12} style={{verticalAlign:'middle'}}/> {o.facilities.name}</span>}
-       {live&&<span><Clock3 size={12} style={{verticalAlign:'middle'}}/> Inicio {fmt(live.started_at)} · Última señal {fmt(live.last_seen_at)}</span>}
+       {live&&<span><Clock3 size={12} style={{verticalAlign:'middle'}}/> {live.started_at&&<>Inicio {inspectionTime(live.started_at)} · </>}Última señal {live.last_seen_at?inspectionTime(live.last_seen_at):'sin señal'}</span>}
        <span><Wrench size={12} style={{verticalAlign:'middle'}}/> {svcLabel[o.service_type]??o.service_type}</span>
       </div>
-      {live&&<>
-       <div style={{fontSize:13,marginBottom:4}}>{done} de {total} controles guardados</div>
-       <div role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}
-        className="work-progress">
-        <div style={{width:Math.min(100,done/total*100)+'%'}}/>
-       </div>
-      </>}
+      {live&&<InspectionLiveSummary job={live}/>}
       {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id})}
        className="work-action work-card-action">
        Ver historial del portón

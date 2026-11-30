@@ -335,3 +335,17 @@ html[data-theme="dark"] .real-shell .real-outline {
   .appshell-root .appshell-sidebar,
   .appshell-root .appshell-sidebar * { transition-duration: 0ms; }
 }
+
+.inspection-live-summary {
+  display: grid;
+  gap: 5px;
+  margin-block: 10px;
+  color: var(--cm-text);
+  font-size: 13px;
+}
+.inspection-live-summary progress {
+  width: min(100%, 18rem);
+  height: 8px;
+  accent-color: var(--cm-link);
+}
+.inspection-check-time { margin-block-start: 8px; font-size: 13px; color: #455d74; }
