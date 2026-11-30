@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, LogOut, Menu, X } from 'lucide-react';
 import ThemeSwitch from './ThemeSwitch';
-import logo from './assets/logo.png';
 import './AppShell.css';
 
 export type NavItem = {
@@ -57,6 +56,7 @@ export default function AppShell({
         aria-controls="appshell-sidebar"
       >
         <Menu size={20} />
+        <img className="constelmec-brand-image constelmec-brand-image--mobile" src="/constelmec-logo.png" alt="" />
         {brand}
       </button>
 
@@ -77,7 +77,7 @@ export default function AppShell({
       >
         {/* Brand */}
         <div className="appshell-brand">
-          <img src={logo} alt="Constelmec" className="appshell-brand-logo" />
+          <img src="/constelmec-logo.png" alt="Constelmec" className="appshell-brand-logo" />
           <div className="appshell-brand-text">
             <div className="appshell-brand-name">{brand}</div>
             <div className="appshell-brand-sub">{userEmail}</div>

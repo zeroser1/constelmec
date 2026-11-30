@@ -373,3 +373,19 @@ html[data-theme="dark"] .real-shell .real-outline {
   object-fit: cover;
   border-radius: 6px;
 }
+
+.constelmec-brand-image {
+  display: block;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+.constelmec-brand-image--qr {
+  width: clamp(35px, 12vw, 49px);
+  height: clamp(35px, 12vw, 49px);
+}
+.constelmec-brand-image--mobile {
+  width: 28px;
+  height: 28px;
+}

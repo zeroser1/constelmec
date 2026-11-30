@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, ArrowRight, Bell, DoorOpen, Eye, EyeOff, HardHat, LogOut, ShieldAlert } from 'lucide-react';
 import './real-access.css';
-import logo from './assets/logo.png';
 import './portal.css';
 import AdminControl from './AdminControl';
 import AppShell from './AppShell';
@@ -118,7 +117,7 @@ export default function RealAccess({ onDemo }: { onDemo: () => void }) {
 
   if (loading || (!passwordRecovery && session && (platformAdminQ.isLoading || membershipQ.isLoading))) return <div className="real-shell">Cargando...</div>;
 
-  return <div className="real-shell"><header className="real-header"><div className="real-brand"><img src={logo} alt="" className="real-brand-logo" /><div className="real-brand-wordmark"><strong>CONSTELMEC</strong><span>MAINTENANCE</span></div></div></header>
+  return <div className="real-shell"><header className="real-header"><div className="real-brand"><img src="/constelmec-logo.png" alt="" className="real-brand-logo" /><div className="real-brand-wordmark"><strong>CONSTELMEC</strong><span>MAINTENANCE</span></div></div></header>
   {(!session || passwordRecovery) ? <main className="real-panel"><div className="real-eyebrow">ACCESO SEGURO</div><h1>{passwordRecovery ? 'Nueva contraseña' : forgotMode ? 'Recuperar contraseña' : signupMode ? 'Crear cuenta' : 'Bienvenido'}</h1><p>{passwordRecovery ? 'Elegí una contraseña nueva para tu cuenta.' : forgotMode ? 'Te enviaremos un enlace para recuperar el acceso.' : 'Ingresá con tu cuenta de mantenimiento.'}</p>
   <form onSubmit={submit}>{!passwordRecovery && <label>Correo electrónico<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>}{!forgotMode && <label>{passwordRecovery ? "Nueva contraseña" : "Contraseña"}<div className="ra-pw-wrap"><input type={showPassword ? 'text' : 'password'} minLength={passwordRecovery ? 8 : 6} autoComplete={passwordRecovery || signupMode ? 'new-password' : 'current-password'} required value={password} onChange={e => setPassword(e.target.value)} /><button type="button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={showPassword} title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setShowPassword(v => !v)} className="ra-pw-toggle">{showPassword ? <EyeOff size={21} /> : <Eye size={21} />}</button></div></label>}{passwordRecovery && <label>Confirmar contraseña<input type="password" minLength={8} autoComplete="new-password" required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>}<button className="real-primary" disabled={busy}>{busy ? 'Procesando...' : passwordRecovery ? 'Guardar contraseña' : forgotMode ? 'Enviar enlace' : signupMode ? 'Registrarme' : 'Iniciar sesión'} <ArrowRight size={18} /></button></form>
   {errorMessage && <p className="real-message" role="status">{errorMessage}</p>}
