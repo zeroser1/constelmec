@@ -33,7 +33,7 @@ export function useLiveInspectionProgress(companyId?: string) {
       if (error) throw error;
       return (data ?? []) as LiveInspection[];
     },
-    refetchInterval: 5000,
+    refetchInterval: 15_000,
   });
 }
 
