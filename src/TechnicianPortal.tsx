@@ -71,7 +71,7 @@ function OrderCard({item,onNavigate}: {item: ServiceOrder;onNavigate:()=>void}) 
       {item.status === 'completed' && <p className="tech-order-notes">Mantenimiento finalizado.</p>}
       {item.gate_id && <button type="button" onClick={()=>setShowHistory(v=>!v)} style={{marginTop:10,padding:12,borderRadius:9,border:'1px solid #cbd5e1',background:'white'}}>{showHistory?'Cerrar historial':'Ver historial del portón'}</button>}
       {showHistory && item.gate_id && <GateHistory companyId={item.company_id} gateId={item.gate_id} orderId={item.status==='completed'?item.id:undefined}/>}
-      {inspect && <TechnicianInspection companyId={item.company_id} orderId={item.id} gateCode={item.gates?.code ?? 'Portón'} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setInspect(false);onNavigate()}}/>}
+      {inspect && <TechnicianInspection companyId={item.company_id} orderId={item.id} gateCode={item.gates?.code ?? 'Portón'} gateDescription={item.gates?.description} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setInspect(false);onNavigate()}}/>}
     </div>
   );
 }
@@ -140,7 +140,7 @@ function OrdersSection({companyId, userId,onNavigate}: {companyId: string; userI
 
 function GatesSection({companyId, onNavigate, scannedGate}: {companyId: string; onNavigate:()=>void; scannedGate:ScannedGate|null}) {
   const queryClient=useQueryClient();
-  const [selected,setSelected]=useState<{id:string;code:string}|null>(null);
+  const [selected,setSelected]=useState<{id:string;code:string;description?:string}|null>(null);
   const [pendingGate,setPendingGate]=useState<{id:string;code:string;description?:string;facilityName?:string}|null>(scannedGate);
   const confirmationRef = useRef<HTMLDialogElement>(null);
   const [historyGate,setHistoryGate]=useState<string|null>(null);
@@ -158,7 +158,7 @@ function GatesSection({companyId, onNavigate, scannedGate}: {companyId: string; 
     const timer=window.setInterval(()=>{void beat();},30000);
     return()=>{live=false;window.clearInterval(timer);};
   },[activeVisitId,inspDone,selected?.id]);
-  const startGate=async (gate:{id:string;code:string})=>{setBusy(gate.id);setError('');try{const {data,error}=await supabase!.rpc('tech_create_spontaneous_order',{p_gate_id:gate.id,p_service_type:'preventive'});if(error)throw error;await queryClient.invalidateQueries({queryKey:['company-service-orders',companyId]});setSelected({id:data as string,code:gate.code});setPendingGate(null);}catch(e){setError((e as Error).message)}finally{setBusy(null)}};
+  const startGate=async (gate:{id:string;code:string;description?:string})=>{setBusy(gate.id);setError('');try{const {data,error}=await supabase!.rpc('tech_create_spontaneous_order',{p_gate_id:gate.id,p_service_type:'preventive'});if(error)throw error;await queryClient.invalidateQueries({queryKey:['company-service-orders',companyId]});setSelected({id:data as string,code:gate.code,description:gate.description});setPendingGate(null);}catch(e){setError((e as Error).message)}finally{setBusy(null)}};
   const gatesQ = useRealGates(companyId);
   const ordersQ  = useCompanyServiceOrders(companyId);
   const loading = gatesQ.isLoading || ordersQ.isLoading;
@@ -215,7 +215,7 @@ function GatesSection({companyId, onNavigate, scannedGate}: {companyId: string; 
           </div>
         </dialog>
       )}
-      {selected && <TechnicianInspection companyId={companyId} autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
+      {selected && <TechnicianInspection companyId={companyId} autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} gateDescription={selected.description} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
       {!selected && gates.map(g => (
         <div key={g.id} className="tech-gate-row tech-gate-row--action" style={{display:'flex',flexWrap:'wrap',gap:10,alignItems:'center'}}>
           <DoorOpen size={18}/>
@@ -224,7 +224,7 @@ function GatesSection({companyId, onNavigate, scannedGate}: {companyId: string; 
             <span>{g.facilities?.name ?? 'Sin instalación'}</span>
           </div>
           <button type="button" onClick={()=>setHistoryGate(historyGate===g.id?null:g.id)} style={{padding:'10px 12px',borderRadius:9,border:'1px solid #cbd5e1',background:'#fff',color:'#14263e',fontWeight:700,flexShrink:0}}>{historyGate===g.id?'Cerrar historial':'Ver historial'}</button>
-          <button className="tech-gate-start" style={{position:'static',flexShrink:0}} type="button" disabled={!!busy} onClick={()=>{const activeId=activeGateOrders.get(g.id);if(activeId){setSelected({id:activeId,code:g.code});}else{setPendingGate({id:g.id,code:g.code,description:g.description,facilityName:g.facilities?.name});}}}>{busy===g.id?'Cargando…':activeGateOrders.has(g.id)?'Continuar inspección':'Iniciar mantenimiento'}</button>
+          <button className="tech-gate-start" style={{position:'static',flexShrink:0}} type="button" disabled={!!busy} onClick={()=>{const activeId=activeGateOrders.get(g.id);if(activeId){setSelected({id:activeId,code:g.code,description:g.description});}else{setPendingGate({id:g.id,code:g.code,description:g.description,facilityName:g.facilities?.name});}}}>{busy===g.id?'Cargando…':activeGateOrders.has(g.id)?'Continuar inspección':'Iniciar mantenimiento'}</button>
           {historyGate===g.id&&<div style={{width:'100%',flexBasis:'100%'}}><GateHistory companyId={companyId} gateId={g.id}/></div>}
           <span className={`adm-status ${stateClass[g.operational_state] ?? ''}`}>
             {stateLabel[g.operational_state] ?? g.operational_state}

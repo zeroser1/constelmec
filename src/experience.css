@@ -596,3 +596,28 @@ html[data-theme="dark"] .real-shell .real-outline {
   font-weight: 700;
 }
 .tech-start-dialog-actions button:last-child { background: #174d8b; color: #fff; }
+
+.inspection-sheet {
+  border: 1px solid var(--cm-line);
+  border-radius: 16px;
+  padding: clamp(12px, 3vw, 18px);
+  margin-top: 12px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+}
+.inspection-sheet h4 { margin: 16px 0 6px; }
+.inspection-reference { margin: 12px 0; }
+.inspection-reference img {
+  display: block;
+  width: min(100%, 320px);
+  height: auto;
+  border-radius: 10px;
+}
+.inspection-reference figcaption { margin-top: 6px; color: var(--cm-muted); font-size: 12px; }
+.inspection-group { margin-block: 8px; border: 1px solid var(--cm-line); border-radius: 10px; }
+.inspection-group summary { cursor: pointer; padding: 13px 10px; }
+.inspection-group summary span { float: right; margin-inline-start: 8px; color: var(--cm-muted); }
+.inspection-group > div { margin-inline: 8px; }
+.inspection-group-note { padding-inline: 12px; color: var(--cm-muted); }
+.inspection-group textarea { background: var(--cm-surface); color: var(--cm-text); font-size: 16px; }
+.inspection-sheet .inspection-gate-photos input[type="file"] { min-width: 0; width: 100%; }
