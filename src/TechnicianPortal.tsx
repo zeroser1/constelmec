@@ -69,8 +69,8 @@ function OrderCard({item,onNavigate}: {item: ServiceOrder;onNavigate:()=>void}) 
       {item.status !== 'completed' && item.status !== 'cancelled' && <button type="button" onClick={()=>setInspect(v=>!v)} style={{marginTop:12,padding:'12px 18px',borderRadius:9,background:'#c60020',color:'white',fontWeight:700,border:0}}>{inspect?'Ocultar chequeo':'Iniciar chequeo'}</button>}
       {item.status === 'completed' && <p className="tech-order-notes">Mantenimiento finalizado.</p>}
       {item.gate_id && <button type="button" onClick={()=>setShowHistory(v=>!v)} style={{marginTop:10,padding:12,borderRadius:9,border:'1px solid #cbd5e1',background:'white'}}>{showHistory?'Cerrar historial':'Ver historial del portón'}</button>}
-      {showHistory && item.gate_id && <GateHistory gateId={item.gate_id} orderId={item.status==='completed'?item.id:undefined}/>}
-      {inspect && <TechnicianInspection orderId={item.id} gateCode={item.gates?.code ?? 'Portón'} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setInspect(false);onNavigate()}}/>}
+      {showHistory && item.gate_id && <GateHistory companyId={item.company_id} gateId={item.gate_id} orderId={item.status==='completed'?item.id:undefined}/>}
+      {inspect && <TechnicianInspection companyId={item.company_id} orderId={item.id} gateCode={item.gates?.code ?? 'Portón'} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setInspect(false);onNavigate()}}/>}
     </div>
   );
 }
@@ -177,7 +177,7 @@ function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()
       <p>Seleccioná cualquier portón de tu empresa para comenzar un mantenimiento sin orden previa.</p>
       {error && <p role="alert" className="cust-error">{error}</p>}
       {!selected && pendingGate && <div role="dialog" aria-label="Confirmar portón" style={{padding:16,border:'2px solid #c60020',borderRadius:12,marginBottom:14,background:'#fff'}}><strong>¿Vas a revisar el portón {pendingGate.code}?</strong><p>La orden se creará solamente cuando confirmes.</p><button type="button" disabled={!!busy} onClick={()=>startGate(pendingGate)}>Sí, comenzar</button> <button type="button" disabled={!!busy} onClick={()=>setPendingGate(null)}>Cambiar portón</button></div>}
-      {selected && <TechnicianInspection autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
+      {selected && <TechnicianInspection companyId={companyId} autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
       {!selected && gates.map(g => (
         <div key={g.id} className="tech-gate-row tech-gate-row--action" style={{display:'flex',flexWrap:'wrap',gap:10,alignItems:'center'}}>
           <DoorOpen size={18}/>
@@ -187,7 +187,7 @@ function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()
           </div>
           <button type="button" onClick={()=>setHistoryGate(historyGate===g.id?null:g.id)} style={{padding:'10px 12px',borderRadius:9,border:'1px solid #cbd5e1',background:'#fff',color:'#14263e',fontWeight:700,flexShrink:0}}>{historyGate===g.id?'Cerrar historial':'Ver historial'}</button>
           <button className="tech-gate-start" style={{position:'static',flexShrink:0}} type="button" disabled={!!busy} onClick={()=>{const activeId=activeGateOrders.get(g.id);if(activeId){setSelected({id:activeId,code:g.code});}else{setPendingGate({id:g.id,code:g.code});}}}>{busy===g.id?'Cargando…':activeGateOrders.has(g.id)?'Continuar inspección':'Iniciar mantenimiento'}</button>
-          {historyGate===g.id&&<div style={{width:'100%',flexBasis:'100%'}}><GateHistory gateId={g.id}/></div>}
+          {historyGate===g.id&&<div style={{width:'100%',flexBasis:'100%'}}><GateHistory companyId={companyId} gateId={g.id}/></div>}
           <span className={`adm-status ${stateClass[g.operational_state] ?? ''}`}>
             {stateLabel[g.operational_state] ?? g.operational_state}
           </span>

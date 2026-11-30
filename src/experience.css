@@ -349,3 +349,27 @@ html[data-theme="dark"] .real-shell .real-outline {
   accent-color: var(--cm-link);
 }
 .inspection-check-time { margin-block-start: 8px; font-size: 13px; color: #455d74; }
+
+.inspection-gate-photos {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--cm-line);
+  border-radius: 10px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+}
+.inspection-gate-photos h4 { margin: 0; }
+.inspection-gate-photos input { max-width: 100%; }
+.inspection-gate-photos small { color: var(--cm-muted); }
+.inspection-gate-photos [role="alert"] { color: var(--cm-critical); }
+.inspection-photo-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+.inspection-photo-grid:empty { display: none; }
+.inspection-photo-grid img {
+  display: block;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 6px;
+}

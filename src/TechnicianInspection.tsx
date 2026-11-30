@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
 import {supabase} from './lib/supabase';
+import GateInspectionPhotos from './components/GateInspectionPhotos';
 import {inspectionTime,useInspectionTimeline} from './hooks/useInspectionProgress';
 import type {TechAssignedOrder} from './lib/types';
 
@@ -10,7 +11,7 @@ const checks = [
  ['opening','Prueba de apertura'],['closing','Prueba de cierre']
 ] as const;
 type Result='ok'|'fault'|'not_applicable'|'unverifiable';
-export default function TechnicianInspection({orderId,gateCode,onDone,autoStart=false,onVisitStarted,onFinished}:{orderId:string;gateCode:string;onDone:()=>void;autoStart?:boolean;onVisitStarted?:(visitId:string)=>void;onFinished?:()=>void}) {
+export default function TechnicianInspection({orderId,companyId,gateCode,onDone,autoStart=false,onVisitStarted,onFinished}:{orderId:string;companyId:string;gateCode:string;onDone:()=>void;autoStart?:boolean;onVisitStarted?:(visitId:string)=>void;onFinished?:()=>void}) {
  const queryClient=useQueryClient();
  const autoStartAttempted=useRef(false);
  const [visitId,setVisitId]=useState<string|null>(null);
@@ -19,6 +20,7 @@ export default function TechnicianInspection({orderId,gateCode,onDone,autoStart=
  const [results,setResults]=useState<Record<string,Result>>({});
  const [notes,setNotes]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);
+ const [photoBusy,setPhotoBusy]=useState(false);
  const [error,setError]=useState('');
  const [message,setMessage]=useState('');
  const [finished,setFinished]=useState(false);
@@ -46,6 +48,8 @@ export default function TechnicianInspection({orderId,gateCode,onDone,autoStart=
   {message&&<p role="status">{message}</p>}
   {loading?<p>Cargando inspección guardada…</p>:!visitId?<button type="button" disabled={busy} onClick={start}>Iniciar mantenimiento</button>:finished?<button type="button" onClick={onDone}>Volver a mis órdenes</button>:<>
    {correction&&<div role="dialog" aria-label="Justificar corrección" style={{border:'2px solid #c60020',padding:16,borderRadius:12,marginBottom:14,background:'#fff7f7'}}><strong>¿Qué hiciste para corregir la falla de {correction.label}?</strong><p>Descripción original: {notes[correction.key]}</p><textarea aria-label="Motivo de corrección" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ej.: Se ajustó el rodillo y se verificó el funcionamiento" maxLength={1000} rows={3} style={{width:'100%',boxSizing:'border-box',padding:10}}/><p>Escribí al menos 10 caracteres. La descripción de la falla se conservará.</p><button type="button" disabled={busy} onClick={saveCorrection}>Guardar corrección</button> <button type="button" disabled={busy} onClick={()=>setCorrection(null)}>Cancelar</button></div>}
+   <GateInspectionPhotos key={visitId} companyId={companyId} visitId={visitId}
+    upload={{orderId,disabled:busy,onBusyChange:setPhotoBusy}}/>
    {checks.map(([key,label])=><div key={key} id={`inspection-${key}`} tabIndex={-1} style={{padding:'18px 0',borderBottom:'1px solid #e2e8f0',borderLeft:showMissing&&!results[key]?'4px solid #b91c1c':'4px solid transparent',paddingLeft:10,scrollMarginTop:24}}>
     <strong>{label}</strong>
     <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}>
@@ -71,7 +75,7 @@ export default function TechnicianInspection({orderId,gateCode,onDone,autoStart=
    </div>)}
    <p>{Object.keys(results).length} de {checks.length} controles guardados.</p>
    {showMissing && (missing.length>0||unsaved.length>0||invalidFaults.length>0) && <div role="alert" style={{background:'#fff7ed',border:'1px solid #fdba74',padding:12,borderRadius:10,marginBottom:12}}><strong>Antes de finalizar:</strong>{missing.length>0&&<p>Completá {missing.length} {missing.length===1?'control pendiente':'controles pendientes'}: {missing.map(([,label])=>label).join(', ')}.</p>}{invalidFaults.length>0&&<p>Describí las fallas de: {invalidFaults.map(([,label])=>label).join(', ')}.</p>}{unsaved.length>0&&<p>Guardá las observaciones de: {unsaved.map(([,label])=>label).join(', ')}.</p>}</div>}
-   <button type="button" disabled={busy||!!correction} onClick={finish}>Finalizar mantenimiento</button>
+   <button type="button" disabled={busy||photoBusy||!!correction} onClick={finish}>Finalizar mantenimiento</button>
   </>}
  </section>;
 }

@@ -1,12 +1,13 @@
 import {useEffect,useState} from 'react';
 import {supabase} from './lib/supabase';
+import GateInspectionPhotos from './components/GateInspectionPhotos';
 import {inspectionTime,useInspectionTimeline} from './hooks/useInspectionProgress';
 type Correction={result:string;reason:string;date:string};
 type Control={key:string;label:string;result:string;note:string|null;original_result:string;original_note:string|null;corrections:Correction[]};
 type Visit={id:string;order_id:string|null;date:string;status:string;technician:string;controls:Control[]};
 const names:Record<string,string>={ok:'Correcto',fault:'Falla',not_applicable:'No aplica',unverifiable:'No verificable'};
 const fmt=(date:string)=>new Date(date).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-export default function GateHistory({gateId,orderId}:{gateId:string;orderId?:string}){
+export default function GateHistory({gateId,orderId,companyId}:{gateId:string;orderId?:string;companyId:string}){
  const [items,setItems]=useState<Visit[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[open,setOpen]=useState<string|null>(null);
  useEffect(()=>{let active=true;setLoading(true);void(async()=>{const {data,error}=await supabase!.rpc('gate_inspection_history',{p_gate_id:gateId});if(!active)return;const visits=(data||[]) as Visit[];setItems(visits);setError(error?.message||'');setOpen(orderId?visits.find(v=>v.order_id===orderId)?.id||null:null);setLoading(false)})();return()=>{active=false}},[gateId,orderId]);
  const timeline=useInspectionTimeline(open);
@@ -22,7 +23,7 @@ export default function GateHistory({gateId,orderId}:{gateId:string;orderId?:str
  {fmt(v.date)} · {active?active+' '+(active===1?'falla vigente':'fallas vigentes'):'Sin fallas vigentes'}{corrected?' · '+corrected+' '+(corrected===1?'falla corregida':'fallas corregidas'):''} · {open===v.id?'Ocultar':'Ver chequeo'}
  </button>
  <small>Técnico: {v.technician} · {v.controls.length} controles · Visita {v.id.slice(0,8)}{v.order_id?' · Orden '+v.order_id.slice(0,8):''}</small>
- {open===v.id&&<div style={{marginTop:12}}>{v.controls.map(c=><div key={c.key} style={{borderTop:'1px solid #e2e8f0',padding:'10px 4px'}}>
+ {open===v.id&&<div style={{marginTop:12}}><GateInspectionPhotos companyId={companyId} visitId={v.id}/>{v.controls.map(c=><div key={c.key} style={{borderTop:'1px solid #e2e8f0',padding:'10px 4px'}}>
  <strong>{c.label}</strong>
  {checkedAt.has(c.key)&&<div>Chequeo: {inspectionTime(checkedAt.get(c.key)!)}</div>}
  <div style={{color:c.result==='fault'?'#b91c1c':'#334155'}}>Estado actual: {names[c.result]||c.result}</div>

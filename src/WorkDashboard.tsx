@@ -26,7 +26,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
  const [selectedDate,setSelectedDate]=useState(todayKey());
  const [techFilter,setTechFilter]=useState(''); // stores assigned_technician_id
  const [subTab,setSubTab]=useState<SubTab>('active');
- const [historyGate,setHistoryGate]=useState<{gateId:string;orderId?:string}|null>(null);
+ const [historyGate,setHistoryGate]=useState<{gateId:string;orderId?:string;companyId:string}|null>(null);
 
  const liveQ=useLiveInspectionProgress(companyId);
  const queryClient=useQueryClient();
@@ -120,7 +120,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
      <strong>Historial del portón</strong>
      <button className="work-action" onClick={()=>setHistoryGate(null)} aria-label="Cerrar historial">✕</button>
     </div>
-    <GateHistory gateId={historyGate.gateId} orderId={historyGate.orderId}/>
+    <GateHistory companyId={historyGate.companyId} gateId={historyGate.gateId} orderId={historyGate.orderId}/>
    </div>}
 
    {/* Activos */}
@@ -142,7 +142,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
        <span><Wrench size={12} style={{verticalAlign:'middle'}}/> {svcLabel[o.service_type]??o.service_type}</span>
       </div>
       {live&&<InspectionLiveSummary job={live}/>}
-      {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id})}
+      {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id,companyId:o.company_id})}
        className="work-action work-card-action">
        Ver historial del portón
       </button>}
@@ -165,7 +165,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
        <span><CheckCircle2 size={12} style={{verticalAlign:'middle'}}/> Finalizado {fmtDate(o.completed_at??o.scheduled_start)}{o.completed_at?` a las ${fmt(o.completed_at)}`:''}</span>
        <span><Wrench size={12} style={{verticalAlign:'middle'}}/> {svcLabel[o.service_type]??o.service_type}</span>
       </div>
-      {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id})}
+      {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id,companyId:o.company_id})}
        className="work-action work-card-action">
        Ver historial del portón
       </button>}
