@@ -1,9 +1,10 @@
 import {supabase} from './lib/supabase';
 import TechnicianInspection from './TechnicianInspection';
+import TechnicianGateScanner, {type ScannedGate} from './components/TechnicianGateScanner';
 import GateHistory from './GateHistory';
 import {useEffect,useMemo,useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
-import {CalendarDays,Clock3,DoorOpen,HardHat,MapPin,ShieldAlert,Wrench} from 'lucide-react';
+import {CalendarDays,Clock3,DoorOpen,QrCode,HardHat,MapPin,ShieldAlert,Wrench} from 'lucide-react';
 import {useCompanyServiceOrders,useMyTechnicianProfile,useRealGates} from './hooks/useRealData';
 import type {Membership} from './lib/types';
 import type {ServiceOrder} from './AdminControl';
@@ -14,7 +15,7 @@ type Props = {
   membership: Membership;
 };
 
-type Section = 'orders' | 'gates';
+type Section = 'orders' | 'gates' | 'qr';
 
 const serviceTypeLabel: Record<string, string> = {
   preventive: 'Preventivo', corrective: 'Correctivo',
@@ -136,10 +137,10 @@ function OrdersSection({companyId, userId,onNavigate}: {companyId: string; userI
   );
 }
 
-function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()=>void}) {
+function GatesSection({companyId, onNavigate, scannedGate}: {companyId: string; onNavigate:()=>void; scannedGate:ScannedGate|null}) {
   const queryClient=useQueryClient();
   const [selected,setSelected]=useState<{id:string;code:string}|null>(null);
-  const [pendingGate,setPendingGate]=useState<{id:string;code:string}|null>(null);
+  const [pendingGate,setPendingGate]=useState<{id:string;code:string;description?:string;facilityName?:string}|null>(scannedGate);
   const [historyGate,setHistoryGate]=useState<string|null>(null);
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState('');
@@ -171,12 +172,12 @@ function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()
   const stateClass: Record<string,string> = {operational:'operational',with_observations:'in_progress',out_of_service:'unassigned'};
   if (gatesQ.isLoading || ordersQ.isLoading) return <p className="cust-empty">Cargando portones…</p>;
   const gates = gatesQ.data ?? [];
-  if (gates.length === 0) return <p className="cust-empty">No hay portones registrados.</p>;
+  if (gates.length === 0 && !pendingGate && !selected) return <p className="cust-empty">No hay portones registrados.</p>;
   return (
     <div className="tech-gates-list">
       <p>Seleccioná cualquier portón de tu empresa para comenzar un mantenimiento sin orden previa.</p>
       {error && <p role="alert" className="cust-error">{error}</p>}
-      {!selected && pendingGate && <div role="dialog" aria-label="Confirmar portón" style={{padding:16,border:'2px solid #c60020',borderRadius:12,marginBottom:14,background:'#fff'}}><strong>¿Vas a revisar el portón {pendingGate.code}?</strong><p>La orden se creará solamente cuando confirmes.</p><button type="button" disabled={!!busy} onClick={()=>startGate(pendingGate)}>Sí, comenzar</button> <button type="button" disabled={!!busy} onClick={()=>setPendingGate(null)}>Cambiar portón</button></div>}
+      {!selected && pendingGate && <div role="dialog" aria-label="Confirmar portón" style={{padding:16,border:'2px solid #c60020',borderRadius:12,marginBottom:14,background:'#fff'}}><strong>¿Vas a revisar el portón {pendingGate.code}?</strong>{pendingGate.description&&<p>{pendingGate.description} · {pendingGate.facilityName}</p>}<p>Al confirmar se abrirá la inspección del portón.</p><button type="button" disabled={!!busy} onClick={()=>startGate(pendingGate)}>Sí, comenzar</button> <button type="button" disabled={!!busy} onClick={()=>setPendingGate(null)}>Cambiar portón</button></div>}
       {selected && <TechnicianInspection companyId={companyId} autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
       {!selected && gates.map(g => (
         <div key={g.id} className="tech-gate-row tech-gate-row--action" style={{display:'flex',flexWrap:'wrap',gap:10,alignItems:'center'}}>
@@ -199,31 +200,34 @@ function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()
 
 export default function TechnicianPortal({companyId, userId, membership}: Props) {
   const [section, setSection] = useState<Section>('gates');
+  const [scannedGate,setScannedGate]=useState<ScannedGate|null>(null);
   const queryClient=useQueryClient();
-  const navigateOrders=async()=>{await queryClient.invalidateQueries({queryKey:['company-service-orders',companyId]});setSection('orders');};
+  const navigateOrders=async()=>{await queryClient.invalidateQueries({queryKey:['company-service-orders',companyId]});setScannedGate(null);setSection('orders');};
   const companyName = membership.companies?.name ?? 'Empresa';
 
-  const navItems: {key: Section; label: string; icon: React.ComponentType<{size:number}>}[] = [
+  const navItems = [
     {key: 'orders', label: 'Mis órdenes', icon: CalendarDays},
-    {key: 'gates',  label: 'Iniciar mantenimiento',    icon: DoorOpen},
-  ];
+    {key: 'qr', label: 'Escanear QR', icon: QrCode},
+    {key: 'gates', label: 'Portones', icon: DoorOpen},
+  ] as const;
 
   return (
-    <div className="cust-shell">
+    <div className="cust-shell tech-portal-with-dock">
       <div className="cust-company"><HardHat size={20}/><span>{companyName} · Técnico</span></div>
-      <div className="tech-nav">
+      {section === 'orders' && <OrdersSection companyId={companyId} userId={userId} onNavigate={()=>{void navigateOrders()}}/>}
+      {section === 'gates' && <GatesSection companyId={companyId} scannedGate={scannedGate} onNavigate={()=>{void navigateOrders()}}/>}
+      {section === 'qr' && <TechnicianGateScanner companyId={companyId} onGate={gate=>{
+        setScannedGate(gate);
+        setSection('gates');
+      }}/>}
+      <nav className="tech-bottom-dock" aria-label="Portal técnico">
         {navItems.map(({key, label, icon: Icon}) => (
-          <button
-            key={key}
-            className={`tech-nav-btn${section === key ? ' active' : ''}`}
-            onClick={() => setSection(key)}
-          >
-            <Icon size={16}/>{label}
+          <button key={key} type="button" aria-current={section===key?'page':undefined}
+            onClick={()=>{setScannedGate(null);setSection(key);}}>
+            <Icon size={20} aria-hidden="true"/>{label}
           </button>
         ))}
-      </div>
-      {section === 'orders' && <OrdersSection companyId={companyId} userId={userId} onNavigate={()=>{void navigateOrders()}}/>}
-      {section === 'gates' && <GatesSection companyId={companyId} onNavigate={()=>{void navigateOrders()}}/>}
+      </nav>
     </div>
   );
 }
