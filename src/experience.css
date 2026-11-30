@@ -446,3 +446,30 @@ html[data-theme="dark"] .real-shell .real-outline {
   border-radius: 10px;
 }
 .inspection-reference figcaption { margin-top: 6px; color: var(--cm-muted); font-size: 12px; }
+
+.tech-qr-actions { display: grid; gap: 10px; }
+.tech-qr-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--cm-line);
+  border-radius: 10px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  font-weight: 700;
+}
+.tech-qr-actions > button { min-height: 54px; }
+.tech-qr-panel .tech-qr-primary { background: #174d8b; border-color: #174d8b; color: #fff; }
+.tech-qr-panel input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--cm-line);
+  border-radius: 8px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  font-size: 16px;
+}
+.tech-qr-camera video { width: 100%; max-height: 50dvh; border-radius: 10px; background: #0b1522; }
