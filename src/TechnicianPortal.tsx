@@ -1,7 +1,7 @@
 import {supabase} from './lib/supabase';
 import TechnicianInspection from './TechnicianInspection';
 import GateHistory from './GateHistory';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
 import {CalendarDays,Clock3,DoorOpen,HardHat,MapPin,ShieldAlert,Wrench} from 'lucide-react';
 import {useCompanyServiceOrders,useMyTechnicianProfile,useRealGates} from './hooks/useRealData';
@@ -139,7 +139,8 @@ function OrdersSection({companyId, userId,onNavigate}: {companyId: string; userI
 function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()=>void}) {
   const queryClient=useQueryClient();
   const [selected,setSelected]=useState<{id:string;code:string}|null>(null);
-  const [pendingGate,setPendingGate]=useState<{id:string;code:string}|null>(null);
+  const [pendingGate,setPendingGate]=useState<{id:string;code:string;description?:string;facilityName?:string}|null>(null);
+  const confirmationRef = useRef<HTMLDialogElement>(null);
   const [historyGate,setHistoryGate]=useState<string|null>(null);
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState('');
@@ -158,6 +159,11 @@ function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()
   const startGate=async (gate:{id:string;code:string})=>{setBusy(gate.id);setError('');try{const {data,error}=await supabase!.rpc('tech_create_spontaneous_order',{p_gate_id:gate.id,p_service_type:'preventive'});if(error)throw error;await queryClient.invalidateQueries({queryKey:['company-service-orders',companyId]});setSelected({id:data as string,code:gate.code});setPendingGate(null);}catch(e){setError((e as Error).message)}finally{setBusy(null)}};
   const gatesQ = useRealGates(companyId);
   const ordersQ  = useCompanyServiceOrders(companyId);
+  const loading = gatesQ.isLoading || ordersQ.isLoading;
+  useEffect(() => {
+    const dialog = confirmationRef.current;
+    if (pendingGate && !selected && !loading && dialog && !dialog.open) dialog.showModal();
+  }, [pendingGate, selected, loading]);
   // Map gateId → orderId for active in_progress orders (used to show "Continuar" button)
   const activeGateOrders = useMemo(()=>{
     const m = new Map<string,string>();
@@ -169,14 +175,44 @@ function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()
   },[ordersQ.data]);
   const stateLabel: Record<string,string> = {operational:'Operativo',with_observations:'Con observaciones',observations:'Con observaciones',out_of_service:'Fuera de servicio'};
   const stateClass: Record<string,string> = {operational:'operational',with_observations:'in_progress',out_of_service:'unassigned'};
-  if (gatesQ.isLoading || ordersQ.isLoading) return <p className="cust-empty">Cargando portones…</p>;
+  if (loading) return <p className="cust-empty">Cargando portones…</p>;
   const gates = gatesQ.data ?? [];
   if (gates.length === 0) return <p className="cust-empty">No hay portones registrados.</p>;
   return (
     <div className="tech-gates-list">
       <p>Seleccioná cualquier portón de tu empresa para comenzar un mantenimiento sin orden previa.</p>
-      {error && <p role="alert" className="cust-error">{error}</p>}
-      {!selected && pendingGate && <div role="dialog" aria-label="Confirmar portón" style={{padding:16,border:'2px solid #c60020',borderRadius:12,marginBottom:14,background:'#fff'}}><strong>¿Vas a revisar el portón {pendingGate.code}?</strong><p>La orden se creará solamente cuando confirmes.</p><button type="button" disabled={!!busy} onClick={()=>startGate(pendingGate)}>Sí, comenzar</button> <button type="button" disabled={!!busy} onClick={()=>setPendingGate(null)}>Cambiar portón</button></div>}
+      {!selected && pendingGate && (
+        <dialog
+          ref={confirmationRef}
+          className="tech-start-dialog"
+          aria-labelledby="tech-start-title"
+          aria-describedby="tech-start-description"
+          onCancel={event => {
+            event.preventDefault();
+            if (!busy) {
+              setError('');
+              setPendingGate(null);
+            }
+          }}
+        >
+          <h2 id="tech-start-title">¿Querés iniciar el mantenimiento?</h2>
+          <p id="tech-start-description">
+            <strong>Portón {pendingGate.code}</strong>
+            {pendingGate.description && ' · ' + pendingGate.description}
+            {pendingGate.facilityName && ' · ' + pendingGate.facilityName}
+          </p>
+          {error && <p role="alert" className="cust-error">{error}</p>}
+          <div className="tech-start-dialog-actions">
+            <button type="button" autoFocus disabled={!!busy} onClick={() => {
+              setError('');
+              setPendingGate(null);
+            }}>Cancelar</button>
+            <button type="button" disabled={!!busy} onClick={() => void startGate(pendingGate)}>
+              {busy ? 'Iniciando…' : 'Sí, comenzar'}
+            </button>
+          </div>
+        </dialog>
+      )}
       {selected && <TechnicianInspection autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
       {!selected && gates.map(g => (
         <div key={g.id} className="tech-gate-row tech-gate-row--action" style={{display:'flex',flexWrap:'wrap',gap:10,alignItems:'center'}}>
@@ -186,7 +222,7 @@ function GatesSection({companyId, onNavigate}: {companyId: string; onNavigate:()
             <span>{g.facilities?.name ?? 'Sin instalación'}</span>
           </div>
           <button type="button" onClick={()=>setHistoryGate(historyGate===g.id?null:g.id)} style={{padding:'10px 12px',borderRadius:9,border:'1px solid #cbd5e1',background:'#fff',color:'#14263e',fontWeight:700,flexShrink:0}}>{historyGate===g.id?'Cerrar historial':'Ver historial'}</button>
-          <button className="tech-gate-start" style={{position:'static',flexShrink:0}} type="button" disabled={!!busy} onClick={()=>{const activeId=activeGateOrders.get(g.id);if(activeId){setSelected({id:activeId,code:g.code});}else{setPendingGate({id:g.id,code:g.code});}}}>{busy===g.id?'Cargando…':activeGateOrders.has(g.id)?'Continuar inspección':'Iniciar mantenimiento'}</button>
+          <button className="tech-gate-start" style={{position:'static',flexShrink:0}} type="button" disabled={!!busy} onClick={()=>{const activeId=activeGateOrders.get(g.id);if(activeId){setSelected({id:activeId,code:g.code});}else{setPendingGate({id:g.id,code:g.code,description:g.description,facilityName:g.facilities?.name});}}}>{busy===g.id?'Cargando…':activeGateOrders.has(g.id)?'Continuar inspección':'Iniciar mantenimiento'}</button>
           {historyGate===g.id&&<div style={{width:'100%',flexBasis:'100%'}}><GateHistory gateId={g.id}/></div>}
           <span className={`adm-status ${stateClass[g.operational_state] ?? ''}`}>
             {stateLabel[g.operational_state] ?? g.operational_state}
