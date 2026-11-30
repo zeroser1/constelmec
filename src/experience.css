@@ -351,3 +351,32 @@ html[data-theme="dark"] .real-shell .real-outline {
   width: 28px;
   height: 28px;
 }
+
+
+.tech-start-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--cm-line);
+  border-radius: 14px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  box-shadow: 0 20px 56px #0005;
+}
+.tech-start-dialog::backdrop { background: #0b152288; backdrop-filter: blur(5px); }
+.tech-start-dialog h2 { margin: 0 0 8px; font-size: 20px; }
+.tech-start-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.tech-start-dialog-actions button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--cm-line);
+  border-radius: 8px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  font-weight: 700;
+}
+.tech-start-dialog-actions button:last-child { background: #174d8b; color: #fff; }
