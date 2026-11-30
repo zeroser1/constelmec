@@ -552,3 +552,19 @@ html[data-theme="dark"] .real-shell .real-outline {
   .facility-manager-panels[data-detail="true"] .facility-manager-list { display: none; }
   .gate-form-grid, .gate-form-grid--identity { grid-template-columns: minmax(0, 1fr); }
 }
+
+.adm-holidays { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block: 12px; }
+.adm-holidays button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--cm-line);
+  border-radius: 8px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  font-weight: 700;
+}
+.adm-holidays a { color: var(--cm-text); font-size: 13px; }
+.adm-holidays p { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--cm-text); }
+.adm-holidays [role="alert"] { color: var(--cm-critical); }
+.adm-calendar button.adm-holiday { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.adm-holiday-details { padding-inline-start: 20px; font-size: 13px; }
