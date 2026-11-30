@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Building, ChevronRight, Copy, Plus, QrCode, Wrench, X } from 'lucide-react';
 import type { Company } from './AdminControl';
 import type { AdminGate, GateOperationalState, GateQR, RealFacility } from './lib/types';
@@ -163,6 +163,13 @@ function GateForm({ initial, onSubmit, onClose }: GateFormProps) {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
 
   const field = (k: keyof GateFormInput) => ({
     value: form[k],
@@ -185,60 +192,53 @@ function GateForm({ initial, onSubmit, onClose }: GateFormProps) {
   };
 
   return (
-    <div style={{ position:'fixed',inset:0,background:'rgba(0,0,0,.55)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:200,padding:16 }}>
-      <div style={{ background:'white',borderRadius:14,width:'100%',maxWidth:460,maxHeight:'90vh',display:'flex',flexDirection:'column',boxShadow:'0 20px 60px rgba(0,0,0,.3)' }}>
-        <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',padding:'20px 24px 0',flexShrink:0 }}>
-          <h2 style={{ margin:0,fontSize:19,fontWeight:800,color:'#10263e',fontFamily:'Arial,Helvetica,sans-serif' }}>
-            {initial ? 'Editar portón' : 'Nuevo portón'}
-          </h2>
-          <button onClick={onClose} disabled={busy} style={{ background:'none',border:0,cursor:'pointer',color:'#8295a8',padding:4,borderRadius:6 }}>
-            <X size={20} />
-          </button>
-        </div>
-
-        <form onSubmit={submit} style={{ overflow:'auto',padding:'20px 24px 24px',display:'flex',flexDirection:'column',gap:14 }}>
-          <div style={{ display:'grid',gridTemplateColumns:'1fr 2fr',gap:12 }}>
+    <dialog ref={dialog} className="gate-form-dialog" aria-labelledby="gate-form-title"
+      onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+      <header className="gate-form-header">
+        <h2 id="gate-form-title">{initial ? 'Editar portón' : 'Nuevo portón'}</h2>
+        <button type="button" aria-label="Cerrar formulario" onClick={onClose} disabled={busy}>
+          <X size={20} />
+        </button>
+      </header>
+      <form onSubmit={submit} className="gate-form">
+        <div className="gate-form-fields">
+          <div className="gate-form-grid gate-form-grid--identity">
             <Field label="Código *" required>
-              <input {...field('code')} placeholder="P-01" style={inp} required disabled={!!initial} />
+              <input {...field('code')} placeholder="P-01" required disabled={!!initial} />
             </Field>
             <Field label="Descripción *" required>
-              <input {...field('description')} placeholder="Portón principal de acceso" style={inp} required minLength={2} />
+              <input {...field('description')} placeholder="Portón principal de acceso" required minLength={2} />
             </Field>
           </div>
-          <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:12 }}>
+          <div className="gate-form-grid">
             <Field label="Modelo">
-              <input {...field('model')} placeholder="CAME BX-243" style={inp} />
+              <input {...field('model')} placeholder="CAME BX-243" />
             </Field>
             <Field label="Número de serie">
-              <input {...field('serial_number')} placeholder="SN-9871234" style={inp} />
+              <input {...field('serial_number')} placeholder="SN-9871234" />
             </Field>
           </div>
           <Field label="Ubicación dentro de la instalación">
-            <input {...field('location_description')} placeholder="Sector A, junto a garita" style={inp} />
+            <input {...field('location_description')} placeholder="Sector A, junto a garita" />
           </Field>
           <Field label="Estado operativo">
-            <select {...field('operational_state')} style={{ ...inp, cursor:'pointer' }}>
+            <select {...field('operational_state')}>
               <option value="operational">Operativo</option>
               <option value="with_observations">Con observaciones</option>
               <option value="out_of_service">Fuera de servicio</option>
             </select>
           </Field>
 
-          {error && <p style={{ margin:0,color:'#c41e32',fontSize:13,fontFamily:'Arial,Helvetica,sans-serif' }}>{error}</p>}
-
-          <div style={{ display:'flex',gap:10,justifyContent:'flex-end',paddingTop:4 }}>
-            <button type="button" onClick={onClose} disabled={busy}
-              style={{ background:'none',border:'1px solid #cdd5df',borderRadius:8,padding:'10px 16px',cursor:'pointer',color:'#526479',fontFamily:'Arial,Helvetica,sans-serif',fontSize:13 }}>
-              Cancelar
-            </button>
-            <button type="submit" disabled={busy}
-              style={{ background:'#10263e',border:0,borderRadius:8,padding:'10px 20px',cursor:'pointer',color:'white',fontWeight:700,fontFamily:'Arial,Helvetica,sans-serif',fontSize:13,opacity:busy?0.7:1 }}>
-              {busy ? 'Guardando...' : initial ? 'Guardar cambios' : 'Crear portón'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          {error && <p role="alert" className="gate-form-error">{error}</p>}
+        </div>
+        <footer className="gate-form-actions">
+          <button type="button" onClick={onClose} disabled={busy}>Cancelar</button>
+          <button type="submit" disabled={busy}>
+            {busy ? 'Guardando...' : initial ? 'Guardar cambios' : 'Crear portón'}
+          </button>
+        </footer>
+      </form>
+    </dialog>
   );
 }
 
@@ -489,16 +489,16 @@ function FacilityDetail({ facility, companyId, onEdit, onToggleActive, onClose }
         />
       )}
 
-      <div style={{ display:'flex',flexDirection:'column',height:'100%' }}>
+      <div className="facility-detail-content">
         {/* Detail header */}
         <div style={{ padding:'20px 24px 0',flexShrink:0 }}>
           <div style={{ display:'flex',alignItems:'flex-start',gap:8,marginBottom:4 }}>
-            <button onClick={onClose} style={{ background:'none',border:0,cursor:'pointer',color:'#8295a8',padding:'2px 0',marginTop:2 }}>
+            <button type="button" aria-label="Volver a instalaciones" onClick={onClose} className="facility-detail-back">
               <X size={16} />
             </button>
             <div style={{ flex:1 }}>
               <h2 style={{ margin:0,fontSize:18,fontWeight:800,color:'#10263e',fontFamily:'Arial,Helvetica,sans-serif' }}>{facility.name}</h2>
-              <div style={{ display:'flex',alignItems:'center',gap:8,marginTop:6 }}>
+              <div style={{ display:'flex',alignItems:'center',gap:8,marginTop:6,flexWrap:'wrap' }}>
                 <span style={{ fontSize:12,fontWeight:700,color: facility.active ? '#0a7c42' : '#8295a8',background: facility.active ? '#e6f5ec' : '#f0f4f9',borderRadius:12,padding:'3px 9px',fontFamily:'Arial,Helvetica,sans-serif' }}>
                   {facility.active ? 'Activo' : 'Inactivo'}
                 </span>
@@ -526,7 +526,7 @@ function FacilityDetail({ facility, companyId, onEdit, onToggleActive, onClose }
             )}
           </div>
 
-          <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',borderTop:'1px solid #e8edf4',paddingTop:14,paddingBottom:14 }}>
+          <div className="facility-gates-header">
             <span style={{ fontSize:13,fontWeight:700,color:'#10263e',fontFamily:'Arial,Helvetica,sans-serif',display:'flex',alignItems:'center',gap:6 }}>
               <Wrench size={14} /> Portones
             </span>
@@ -665,9 +665,9 @@ export default function FacilityManager({ companies }: Props) {
             <p style={{ color:'#8295a8', fontSize:14 }}>Seleccioná una empresa para ver sus instalaciones.</p>
           </div>
         ) : (
-          <div style={{ flex:1, overflow:'hidden', display:'flex', margin:'16px 20px', gap:16 }}>
+          <div className="facility-manager-panels" data-detail={!!selected}>
             {/* Facility list */}
-            <div style={{ flex: selected ? '0 0 340px' : 1, overflow:'auto', background:'white', borderRadius:12, border:'1px solid #e0e6ef', display:'flex', flexDirection:'column' }}>
+            <div className="facility-manager-list">
               {/* List header */}
               <div style={{ padding:'14px 16px', borderBottom:'1px solid #e8edf4', display:'flex', alignItems:'center', justifyContent:'space-between', flexShrink:0 }}>
                 <span style={{ fontSize:13, fontWeight:700, color:'#10263e' }}>
@@ -709,7 +709,7 @@ export default function FacilityManager({ companies }: Props) {
 
             {/* Detail panel */}
             {selected && (
-              <div style={{ flex:1, overflow:'hidden', background:'white', borderRadius:12, border:'1px solid #e0e6ef', display:'flex', flexDirection:'column' }}>
+              <div className="facility-manager-detail">
                 <FacilityDetail
                   facility={selected}
                   companyId={companyId}
