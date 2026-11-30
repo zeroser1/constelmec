@@ -9,7 +9,7 @@ const checks = [
  ['opening','Prueba de apertura'],['closing','Prueba de cierre']
 ] as const;
 type Result='ok'|'fault'|'not_applicable'|'unverifiable';
-export default function TechnicianInspection({orderId,gateCode,onDone,autoStart=false,onVisitStarted,onFinished}:{orderId:string;gateCode:string;onDone:()=>void;autoStart?:boolean;onVisitStarted?:(visitId:string)=>void;onFinished?:()=>void}) {
+export default function TechnicianInspection({orderId,gateCode,gateDescription,onDone,autoStart=false,onVisitStarted,onFinished}:{orderId:string;gateCode:string;gateDescription?:string;onDone:()=>void;autoStart?:boolean;onVisitStarted?:(visitId:string)=>void;onFinished?:()=>void}) {
  const queryClient=useQueryClient();
  const autoStartAttempted=useRef(false);
  const [visitId,setVisitId]=useState<string|null>(null);
@@ -36,8 +36,15 @@ export default function TechnicianInspection({orderId,gateCode,onDone,autoStart=
  const unsaved=checks.filter(([key])=>results[key] && (notes[key]||'') !== (savedNotes[key]||''));
  const invalidFaults=checks.filter(([key])=>results[key]==='fault'&&!savedNotes[key]?.trim());
  const finish=async()=>{if(!visitId)return;if(missing.length||unsaved.length||invalidFaults.length){setShowMissing(true);setError(missing.length?`Faltan ${missing.length} controles por completar.`:'Hay observaciones sin guardar.');const first=missing[0]?.[0]??invalidFaults[0]?.[0]??unsaved[0]?.[0];document.getElementById(`inspection-${first}`)?.scrollIntoView({behavior:'smooth',block:'center'});document.getElementById(`inspection-${first}`)?.focus({preventScroll:true});return;}setShowMissing(false);setBusy(true);setError('');try{const {error}=await supabase!.rpc('tech_finish_pilot_order',{p_order_id:orderId,p_visit_id:visitId});if(error)throw error;await queryClient.cancelQueries({queryKey:['my-assigned-orders']});queryClient.setQueriesData<TechAssignedOrder[]>({queryKey:['my-assigned-orders']},old=>old?.map(item=>item.service_orders?.id===orderId?{...item,service_orders:{...item.service_orders,status:'completed'}}:item));setFinished(true);onFinished?.();void queryClient.invalidateQueries({queryKey:['my-assigned-orders']});try{sessionStorage.removeItem(draftKey)}catch{/* unavailable storage */}setMessage('Mantenimiento finalizado y guardado')}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
- return <section style={{border:'1px solid #cbd5e1',borderRadius:16,padding:18,marginTop:12,background:'#fff'}}>
-  <h3>Inspección · {gateCode}</h3>
+ return <section className="inspection-sheet">
+  <header>
+   <h3>Inspección · {gateCode}</h3>
+   {gateDescription && <p>{gateDescription}</p>}
+   <figure className="inspection-reference">
+    <img src="/porton-rapido-referencia.webp" width={271} height={203} alt="Portón rápido amarillo de Constelmec" />
+    <figcaption>Foto de referencia del catálogo Constelmec</figcaption>
+   </figure>
+  </header>
   <p>Registrá el estado de cada componente y sus observaciones.</p>
   {error&&<p role="alert" style={{color:'#b91c1c'}}>{error}</p>}
   {message&&<p role="status">{message}</p>}
