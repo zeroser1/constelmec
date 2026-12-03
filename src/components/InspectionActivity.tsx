@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 
@@ -36,22 +37,23 @@ const results: Record<string, string> = {
   ok: 'OK', fault: 'Falla', not_applicable: 'No aplica', unverifiable: 'No verificable',
 };
 
-export default function CustomerInspectionActivity({ companyId, gateId }: { companyId: string; gateId: string }) {
+export default function InspectionActivity({ companyId, gateId, orderId }: { companyId: string; gateId: string; orderId?: string }) {
+  const titleId = useId();
   const activity = useQuery({
-    queryKey: ['customer-gate-inspection', companyId, gateId],
+    queryKey: ['gate-inspection-activity', companyId, gateId, orderId ?? null],
     queryFn: async () => {
-      const { data, error } = await supabase!.rpc('customer_gate_inspection_activity', { p_gate_id: gateId });
+      const { data, error } = await supabase!.rpc('gate_inspection_activity', { p_gate_id: gateId, p_order_id: orderId ?? null });
       if (error) throw new Error(error.message);
       return data as InspectionActivity | null;
     },
-    refetchInterval: 15_000,
+    refetchInterval: query => orderId && query.state.data?.status === 'completed' ? false : 15_000,
     refetchIntervalInBackground: false,
   });
   const inspection = activity.data;
   if (!inspection) {
     if (activity.isPending) return <p role="status" className="cust-empty">Consultando el avance…</p>;
     if (activity.isError) return <p role="status" className="cust-error">No se pudo consultar el avance del portón.</p>;
-    return null;
+    return orderId ? <p className="cust-empty">Todavía no hay una inspección registrada para esta orden.</p> : null;
   }
 
   const finished = inspection.status === 'completed';
@@ -59,8 +61,8 @@ export default function CustomerInspectionActivity({ companyId, gateId }: { comp
   const stage = latest?.control_key && stages[latest.control_key];
 
   return (
-    <section className="customer-inspection-activity" aria-labelledby="customer-inspection-title">
-      <h3 id="customer-inspection-title">{finished ? 'Último mantenimiento' : 'Mantenimiento en curso'}</h3>
+    <section className="customer-inspection-activity" aria-labelledby={titleId}>
+      <h3 id={titleId}>{finished ? (orderId ? 'Mantenimiento finalizado' : 'Último mantenimiento') : 'Mantenimiento en curso'}</h3>
       {!finished && <p>{stage ? <>Última etapa registrada · <strong>{stage}</strong></> : 'Esperando el primer chequeo.'}</p>}
       {!finished && inspection.done >= inspection.total && <p>Chequeos completos. Falta el cierre del mantenimiento.</p>}
       <div className="customer-inspection-progress">

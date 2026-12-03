@@ -1,3 +1,4 @@
+import InspectionActivity from './components/InspectionActivity';
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {Activity,CalendarDays,CheckCircle2,Clock3,DoorOpen,HardHat,MapPin,ShieldAlert,Wrench} from 'lucide-react';
@@ -32,6 +33,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
  const [selectedDate,setSelectedDate]=useState(todayKey());
  const [techFilter,setTechFilter]=useState(''); // stores assigned_technician_id
  const [subTab,setSubTab]=useState<SubTab>('active');
+ const [expandedOrder,setExpandedOrder]=useState<string|null>(null);
  const [historyGate,setHistoryGate]=useState<{gateId:string;orderId?:string}|null>(null);
 
  const liveQ=useQuery({
@@ -39,7 +41,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
   queryFn:async()=>{
    const{data,error}=await supabase!.rpc('monitor_live_inspections');
    if(error)throw new Error(error.message);
-   return(data??[]) as LiveRow[];
+   return ((data??[]) as LiveRow[]).filter(row=>!companyId || row.company_id===companyId);
   },
   enabled:!!supabase,
   refetchInterval:30000,
@@ -58,6 +60,9 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
  // Active: on today's view include overdue in_progress orders (scheduled yesterday, still running);
  // on a past-date view include only orders scheduled on that specific day.
  const active=withTech.filter(o=>o.status==='in_progress'&&(isToday||dayKey(o.scheduled_start)===selectedDate));
+ const activeIds=new Set(active.map(order=>order.id));
+ // The live feed can see a new maintenance before the admin order list refreshes.
+ const additionalLive=(liveQ.data??[]).filter(row=>isToday&&!techFilter&&!activeIds.has(row.order_id));
  const completed=withTech.filter(o=>{
   if(o.status!=='completed')return false;
   return dayKey(o.completed_at??o.scheduled_start)===selectedDate;
@@ -99,7 +104,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
    {/* Counters */}
    <dl className="work-metrics">
     {[
-     {label:'Activos',value:active.length,tone:'active'},
+     {label:'Activos',value:active.length+additionalLive.length,tone:'active'},
      {label:'Finalizados',value:completed.length,tone:'completed'},
      {label:'Pendientes',value:pending.length,tone:'pending'},
      {label:'Portones únicos',value:uniqueGates,tone:'neutral'},
@@ -114,8 +119,8 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
    {/* Sub-tabs */}
    <div className="work-segments" role="group" aria-label="Estado del mantenimiento">
     {(['active','completed','pending'] as SubTab[]).map(tab=>{
-     const labels:Record<SubTab,string>={active:`Activos (${active.length})`,completed:`Finalizados (${completed.length})`,pending:`Pendientes (${pending.length})`};
-     return <button key={tab} aria-pressed={subTab===tab} onClick={()=>setSubTab(tab)}>
+     const labels:Record<SubTab,string>={active:`Activos (${active.length+additionalLive.length})`,completed:`Finalizados (${completed.length})`,pending:`Pendientes (${pending.length})`};
+     return <button key={tab} aria-pressed={subTab===tab} onClick={()=>{setSubTab(tab);setExpandedOrder(null);}}>
       {labels[tab]}
      </button>;
     })}
@@ -135,7 +140,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
 
    {/* Activos */}
    {subTab==='active'&&<>
-    {active.length===0&&<p className="work-empty">No hay mantenimientos activos en este momento.</p>}
+    {active.length===0&&additionalLive.length===0&&<p className="work-empty">No hay mantenimientos activos en este momento.</p>}
     {active.map(o=>{
      const live=liveByOrderId.get(o.id);
      const isConnected=live?now-new Date(live.last_seen_at).getTime()<=60000:false;
@@ -153,12 +158,19 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
        {live&&<span><Clock3 size={12} style={{verticalAlign:'middle'}}/> Inicio {fmt(live.started_at)} · Última señal {fmt(live.last_seen_at)}</span>}
        <span><Wrench size={12} style={{verticalAlign:'middle'}}/> {svcLabel[o.service_type]??o.service_type}</span>
       </div>
-      {live&&<>
+      {live&&expandedOrder!==o.id&&<>
        <div style={{fontSize:13,marginBottom:4}}>{done} de {total} controles guardados</div>
        <div role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}
         className="work-progress">
         <div style={{width:Math.min(100,done/total*100)+'%'}}/>
        </div>
+      </>}
+      {o.gate_id&&<>
+       <button type="button" aria-expanded={expandedOrder===o.id} className="work-action work-card-action"
+        onClick={()=>setExpandedOrder(value=>value===o.id?null:o.id)}>
+        {expandedOrder===o.id?'Ocultar avance':'Ver avance'}
+       </button>
+       {expandedOrder===o.id&&<InspectionActivity companyId={o.company_id} gateId={o.gate_id} orderId={o.id}/>}
       </>}
       {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id})}
        className="work-action work-card-action">
@@ -166,6 +178,15 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
       </button>}
      </article>;
     })}
+    {additionalLive.map(row=><article key={row.order_id} className="work-card">
+      <strong>{row.gate_code} · {row.gate_description}</strong>
+      <p>{[row.technician_name,row.facility_name,row.company_name].filter(Boolean).join(' · ')}</p>
+      <button type="button" aria-expanded={expandedOrder===row.order_id} className="work-action work-card-action"
+       onClick={()=>setExpandedOrder(value=>value===row.order_id?null:row.order_id)}>
+       {expandedOrder===row.order_id?'Ocultar avance':'Ver avance'}
+      </button>
+      {expandedOrder===row.order_id&&<InspectionActivity companyId={row.company_id} gateId={row.gate_id} orderId={row.order_id}/>}
+    </article>)}
    </>}
 
    {/* Finalizados */}
@@ -183,6 +204,13 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
        <span><CheckCircle2 size={12} style={{verticalAlign:'middle'}}/> Finalizado {fmtDate(o.completed_at??o.scheduled_start)}{o.completed_at?` a las ${fmt(o.completed_at)}`:''}</span>
        <span><Wrench size={12} style={{verticalAlign:'middle'}}/> {svcLabel[o.service_type]??o.service_type}</span>
       </div>
+      {o.gate_id&&<>
+       <button type="button" aria-expanded={expandedOrder===o.id} className="work-action work-card-action"
+        onClick={()=>setExpandedOrder(value=>value===o.id?null:o.id)}>
+        {expandedOrder===o.id?'Ocultar cronología':'Ver cronología'}
+       </button>
+       {expandedOrder===o.id&&<InspectionActivity companyId={o.company_id} gateId={o.gate_id} orderId={o.id}/>}
+      </>}
       {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id})}
        className="work-action work-card-action">
        Ver historial del portón

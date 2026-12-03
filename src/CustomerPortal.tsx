@@ -1,4 +1,4 @@
-import CustomerInspectionActivity from './components/CustomerInspectionActivity';
+import InspectionActivity from './components/InspectionActivity';
 import {useQuery} from '@tanstack/react-query';
 import GateHistory from './GateHistory';
 import {supabase} from './lib/supabase';
@@ -191,7 +191,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
           {stateLabel[selectedGate.operational_state] ?? selectedGate.operational_state}
         </span>
       </div>
-      <CustomerInspectionActivity companyId={companyId} gateId={selectedGate.id} />
+      <InspectionActivity companyId={companyId} gateId={selectedGate.id} />
       <GateDetailPanel gate={selectedGate} companyId={companyId} userId={userId}/>
     </div>
   );

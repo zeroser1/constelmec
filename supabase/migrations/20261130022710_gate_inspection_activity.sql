@@ -1,5 +1,5 @@
--- Customer-facing activity for the latest or active inspection of a single gate.
-CREATE FUNCTION public.customer_gate_inspection_activity(p_gate_id uuid)
+-- Read inspection activity for an order or the latest inspection of a single gate.
+CREATE FUNCTION public.gate_inspection_activity(p_gate_id uuid, p_order_id uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -10,12 +10,13 @@ AS $$
       AND o.company_id = v.company_id AND o.gate_id = v.gate_id
     WHERE v.gate_id = p_gate_id
       AND ((o.status = 'in_progress' AND v.status = 'in_progress') OR o.status = 'completed')
+      AND (p_order_id IS NULL OR o.id = p_order_id)
       AND auth.uid() IS NOT NULL
-      AND EXISTS (
+      AND (app_private.is_platform_admin() OR EXISTS (
         SELECT 1 FROM public.memberships m
         WHERE m.user_id = auth.uid() AND m.company_id = v.company_id
-          AND m.active AND m.role = 'customer'
-      )
+          AND m.active AND m.role IN ('customer', 'admin')
+      ))
     ORDER BY (o.status = 'in_progress') DESC, v.started_at DESC NULLS LAST, v.id DESC
     LIMIT 1
   ), controls AS MATERIALIZED (
@@ -50,5 +51,5 @@ AS $$
   FROM inspection i
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.customer_gate_inspection_activity(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.customer_gate_inspection_activity(uuid) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.gate_inspection_activity(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.gate_inspection_activity(uuid, uuid) TO authenticated;
