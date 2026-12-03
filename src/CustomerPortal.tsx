@@ -1,3 +1,4 @@
+import CustomerInspectionActivity from './components/CustomerInspectionActivity';
 import {useQuery} from '@tanstack/react-query';
 import GateHistory from './GateHistory';
 import {supabase} from './lib/supabase';
@@ -39,8 +40,8 @@ function fmt(iso: string) {
 }
 
 type CustomerLiveJob={gate_id:string;technician_name:string;last_seen_at:string};
-function useCustomerLiveJobs(companyId:string){
- return useQuery({queryKey:['customer-live-jobs',companyId],queryFn:async()=>{
+function useCustomerLiveJobs(companyId:string, enabled:boolean){
+ return useQuery({queryKey:['customer-live-jobs',companyId],enabled,queryFn:async()=>{
   const {data,error}=await supabase!.rpc('monitor_live_inspections');
   if(error)throw new Error(error.message);
   return (data??[]) as CustomerLiveJob[];
@@ -66,7 +67,7 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
   const gateObs    = (obsQ.data ?? []);
-  const gateOrders = (ordersQ.data ?? []).filter(o => o.gates?.code === gate.code);
+  const gateOrders = (ordersQ.data ?? []).filter(o => o.gate_id === gate.id);
   const upcoming   = gateOrders.filter(o => !['cancelled','completed'].includes(o.status))
     .sort((a, b) => a.scheduled_start.localeCompare(b.scheduled_start));
   const past       = gateOrders.filter(o => o.status === 'completed')
@@ -153,9 +154,9 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
 
 export default function CustomerPortal({companyId, userId, membership}: Props) {
   const gatesQ = useRealGates(companyId);
-  const liveQ = useCustomerLiveJobs(companyId);
-  const activeForGate=(id:string)=>(liveQ.data??[]).find(j=>j.gate_id===id);
   const [selectedGate, setSelectedGate] = useState<RealGate | null>(null);
+  const liveQ = useCustomerLiveJobs(companyId, !selectedGate);
+  const activeForGate=(id:string)=>(liveQ.data??[]).find(j=>j.gate_id===id);
 
   const companyName = membership.companies?.name ?? 'Empresa';
 
@@ -190,7 +191,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
           {stateLabel[selectedGate.operational_state] ?? selectedGate.operational_state}
         </span>
       </div>
-      <CustomerWorkStatus job={activeForGate(selectedGate.id)} isLoading={liveQ.isLoading} isError={!!liveQ.error}/>
+      <CustomerInspectionActivity companyId={companyId} gateId={selectedGate.id} />
       <GateDetailPanel gate={selectedGate} companyId={companyId} userId={userId}/>
     </div>
   );

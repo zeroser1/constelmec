@@ -660,3 +660,30 @@ html[data-theme="dark"] .real-shell .real-outline {
   :has(> .management-company-select) { min-width: 0; max-width: 100%; }
   .management-company-select { min-width: 0 !important; }
 }
+
+.customer-inspection-activity {
+  margin-block: 14px;
+  padding: clamp(12px, 3vw, 20px);
+  border: 1px solid var(--cm-line);
+  border-radius: 14px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+}
+.customer-inspection-activity h3 { margin: 0 0 8px; }
+.customer-inspection-activity p { margin-block: 8px; }
+.customer-inspection-progress { display: grid; gap: 7px; margin-block: 12px; }
+.customer-inspection-progress progress { width: 100%; height: 12px; accent-color: var(--cm-link); }
+.customer-inspection-activity summary { cursor: pointer; padding-block: 8px; font-weight: 700; }
+.customer-inspection-activity ol { padding: 0; margin: 0; list-style: none; }
+.customer-inspection-activity li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-block: 9px;
+  border-top: 1px solid var(--cm-line);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.customer-inspection-activity li span { display: block; color: var(--cm-muted); }
+.customer-inspection-activity time { color: var(--cm-muted); font-variant-numeric: tabular-nums; }
