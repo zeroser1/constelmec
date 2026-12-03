@@ -743,3 +743,12 @@ html[data-theme="dark"] .real-shell .real-outline {
 .adm-holidays [role="alert"] { color: var(--cm-critical); }
 .adm-calendar button.adm-holiday { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .adm-holiday-details { padding-inline-start: 20px; font-size: 13px; }
+
+.fault-evidence-dialog,.fault-evidence-dialog * { box-sizing: border-box; }
+.fault-evidence-dialog .gate-form-fields label { display: grid; gap: 5px; }
+.fault-evidence-dialog textarea { width: 100%; padding: 9px; border: 1px solid var(--cm-line); border-radius: 8px; background: var(--cm-surface); color: var(--cm-text); font: inherit; font-size: 16px; }
+.fault-evidence-dialog small { color: var(--cm-muted); }
+.fault-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fault-photo-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.fault-photo-name { margin: 0; overflow-wrap: anywhere; }
+.fault-evidence-dialog button:disabled { opacity: .55; cursor: default; }

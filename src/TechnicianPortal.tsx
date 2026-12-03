@@ -71,7 +71,7 @@ function OrderCard({item,onNavigate}: {item: ServiceOrder;onNavigate:()=>void}) 
       {item.status === 'completed' && <p className="tech-order-notes">Mantenimiento finalizado.</p>}
       {item.gate_id && <button type="button" onClick={()=>setShowHistory(v=>!v)} style={{marginTop:10,padding:12,borderRadius:9,border:'1px solid #cbd5e1',background:'white'}}>{showHistory?'Cerrar historial':'Ver historial del portón'}</button>}
       {showHistory && item.gate_id && <GateHistory gateId={item.gate_id} orderId={item.status==='completed'?item.id:undefined}/>}
-      {inspect && <TechnicianInspection orderId={item.id} gateCode={item.gates?.code ?? 'Portón'} gateDescription={item.gates?.description} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setInspect(false);onNavigate()}}/>}
+      {inspect && <TechnicianInspection companyId={item.company_id} orderId={item.id} gateCode={item.gates?.code ?? 'Portón'} gateDescription={item.gates?.description} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setInspect(false);onNavigate()}}/>}
     </div>
   );
 }
@@ -215,7 +215,7 @@ function GatesSection({companyId, onNavigate, scannedGate}: {companyId: string; 
           </div>
         </dialog>
       )}
-      {selected && <TechnicianInspection autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} gateDescription={selected.description} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
+      {selected && <TechnicianInspection companyId={companyId} autoStart key={selected.id} orderId={selected.id} gateCode={selected.code} gateDescription={selected.description} onVisitStarted={setActiveVisitId} onFinished={()=>setInspDone(true)} onDone={()=>{setSelected(null);setActiveVisitId(null);setInspDone(false);onNavigate()}}/>}
       {!selected && gates.map(g => (
         <div key={g.id} className="tech-gate-row tech-gate-row--action" style={{display:'flex',flexWrap:'wrap',gap:10,alignItems:'center'}}>
           <DoorOpen size={18}/>
