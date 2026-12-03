@@ -1,5 +1,5 @@
 import InspectionActivity from './components/InspectionActivity';
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {Activity,CalendarDays,CheckCircle2,Clock3,DoorOpen,HardHat,MapPin,ShieldAlert,Wrench} from 'lucide-react';
 import {supabase} from './lib/supabase';
@@ -29,7 +29,7 @@ const statusLabel:Record<string,string>={unassigned:'Sin asignar',scheduled:'Pro
 
 type SubTab='active'|'completed'|'pending';
 
-export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];companyId:string|undefined}){
+export default function WorkDashboard({orders,companyId,renderFollowUp}:{orders:ServiceOrder[];companyId:string|undefined;renderFollowUp?:(order:ServiceOrder)=>ReactNode}){
  const [selectedDate,setSelectedDate]=useState(todayKey());
  const [techFilter,setTechFilter]=useState(''); // stores assigned_technician_id
  const [subTab,setSubTab]=useState<SubTab>('active');
@@ -215,6 +215,7 @@ export default function WorkDashboard({orders,companyId}:{orders:ServiceOrder[];
        className="work-action work-card-action">
        Ver historial del portón
       </button>}
+      {renderFollowUp?.(o)}
      </article>
     ))}
    </>}

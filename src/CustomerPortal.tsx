@@ -1,3 +1,4 @@
+import CustomerGateOverview from './components/CustomerGateOverview';
 import InspectionActivity from './components/InspectionActivity';
 import {useQuery} from '@tanstack/react-query';
 import GateHistory from './GateHistory';
@@ -16,8 +17,8 @@ type Props = {
 
 const stateLabel: Record<string, string> = {
   operational: 'Operativo',
-  with_observations: 'Con observaciones',
-  observations: 'Con observaciones',
+  with_observations: 'Operativo con observaciones',
+  observations: 'Operativo con observaciones',
   out_of_service: 'Fuera de servicio',
 };
 const stateClass: Record<string, string> = {
@@ -153,8 +154,9 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
 }
 
 export default function CustomerPortal({companyId, userId, membership}: Props) {
-  const gatesQ = useRealGates(companyId);
-  const [selectedGate, setSelectedGate] = useState<RealGate | null>(null);
+  const [selectedId, setSelectedGateId] = useState<string | null>(null);
+  const gatesQ = useRealGates(companyId, selectedId ? 30_000 : undefined);
+  const selectedGate = gatesQ.data?.find(gate => gate.id === selectedId);
   const liveQ = useCustomerLiveJobs(companyId, !selectedGate);
   const activeForGate=(id:string)=>(liveQ.data??[]).find(j=>j.gate_id===id);
 
@@ -178,7 +180,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
   if (selectedGate) return (
     <div className="cust-shell">
       <div className="cust-company"><DoorOpen size={20}/><span>{companyName}</span></div>
-      <button className="cust-back" onClick={() => setSelectedGate(null)}>
+      <button className="cust-back" onClick={() => setSelectedGateId(null)}>
         <ArrowLeft size={16}/> Volver a portones
       </button>
       <div className="cust-gate-head">
@@ -191,6 +193,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
           {stateLabel[selectedGate.operational_state] ?? selectedGate.operational_state}
         </span>
       </div>
+      <CustomerGateOverview companyId={companyId} gateId={selectedGate.id} />
       <InspectionActivity companyId={companyId} gateId={selectedGate.id} />
       <GateDetailPanel gate={selectedGate} companyId={companyId} userId={userId}/>
     </div>
@@ -203,7 +206,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
       {gates.length === 0 ? (
         <p className="cust-empty">No hay portones registrados para esta empresa.</p>
       ) : gates.map(g => (
-        <button key={g.id} className="cust-gate-card" onClick={() => setSelectedGate(g)}>
+        <button key={g.id} className="cust-gate-card" onClick={() => setSelectedGateId(g.id)}>
           <div className="cust-gate-icon"><HardHat size={20}/></div>
           <div className="cust-gate-info">
             <strong>{g.code} · {g.description}</strong>

@@ -1,18 +1,18 @@
 import './incidents.css';
 import { useState, useRef } from 'react';
 import { AlertTriangle, CheckCircle, Link, XCircle } from 'lucide-react';
-import { useCustomerIncidents, useAdminIncidents, useTechIncidents, useIncidentMutations, useRealGates } from './hooks/useRealData';
+import { useCustomerIncidents, useAdminIncidents, useTechIncidents, useIncidentMutations, useRealGates, useCompanyServiceOrders } from './hooks/useRealData';
 import type { AdminIncident, CustomerIncident, IncidentStatus } from './lib/types';
 
 type Props =
   | { role: 'customer'; companyId: string; userId: string }
-  | { role: 'admin';    companyId: string; userId: string }
+  | { role: 'admin';    companyId: string; userId: string; onSchedule?: (incident: AdminIncident) => void }
   | { role: 'tech';     companyId: string; userId: string };
 
 const statusLabel: Record<IncidentStatus, string> = {
-  open: 'Abierto',
-  acknowledged: 'Reconocida',
-  linked: 'Vinculada',
+  open: 'Recibida',
+  acknowledged: 'En revisión',
+  linked: 'Con orden vinculada',
   closed: 'Cerrado',
 };
 
@@ -136,17 +136,16 @@ function CustomerView({ companyId }: { companyId: string }) {
   );
 }
 
-function AdminView({ companyId }: { companyId: string }) {
+function AdminView({ companyId, onSchedule }: { companyId: string; onSchedule?: (incident: AdminIncident) => void }) {
   const incidentsQ = useAdminIncidents(companyId);
+  const ordersQ = useCompanyServiceOrders(companyId);
   const { acknowledgeIncident, linkIncidentToOrder, closeIncident } = useIncidentMutations(companyId);
   const [linkTarget, setLinkTarget] = useState<string | null>(null);
   const [orderInput, setOrderInput] = useState('');
 
   const handleLink = async (incidentId: string) => {
     if (!orderInput.trim()) return;
-    await linkIncidentToOrder.mutateAsync({ incidentId, orderId: orderInput.trim() });
-    setLinkTarget(null);
-    setOrderInput('');
+    linkIncidentToOrder.mutate({ incidentId, orderId: orderInput }, { onSuccess: () => { setLinkTarget(null); setOrderInput(''); } });
   };
 
   if (incidentsQ.isLoading) return <div className="inc-panel"><p className="inc-empty">Cargando…</p></div>;
@@ -156,6 +155,7 @@ function AdminView({ companyId }: { companyId: string }) {
   return (
     <div className="inc-panel">
       <h2 className="inc-section-title"><AlertTriangle size={16} /> Averías reportadas</h2>
+      {(incidentsQ.isError||linkIncidentToOrder.isError) && <p role="alert" className="inc-error">No se pudo actualizar el seguimiento de averías.</p>}
       {incidents.length === 0 && <p className="inc-empty">No hay averías reportadas.</p>}
       {incidents.map(inc => (
         <div className="inc-row inc-row--admin" key={inc.id}>
@@ -176,19 +176,22 @@ function AdminView({ companyId }: { companyId: string }) {
                   disabled={acknowledgeIncident.isPending}
                   onClick={() => acknowledgeIncident.mutate(inc.id)}
                 >
-                  <CheckCircle size={14} /> Reconocer
+                  <CheckCircle size={14} /> Marcar en revisión
                 </button>
               )}
+              {onSchedule && (inc.status === 'open' || inc.status === 'acknowledged') &&
+                <button type="button" className="inc-action inc-action--link" onClick={() => onSchedule(inc)}>Programar visita</button>}
               {(inc.status === 'open' || inc.status === 'acknowledged') && (
                 <>
                   {linkTarget === inc.id ? (
                     <div className="inc-link-form">
-                      <input
-                        type="text"
-                        value={orderInput}
-                        onChange={e => setOrderInput(e.target.value)}
-                        placeholder="UUID de la orden…"
-                      />
+                      <select aria-label="Orden del mismo portón" value={orderInput}
+                        onChange={e => setOrderInput(e.target.value)}>
+                        <option value="">Elegí una orden del portón</option>
+                        {(ordersQ.data ?? []).filter(order=>order.gate_id===inc.gate_id&&['unassigned','scheduled','rescheduled','in_progress'].includes(order.status)).map(order=>
+                          <option key={order.id} value={order.id}>{new Date(order.scheduled_start).toLocaleString('es-AR')} · {order.id.slice(0,8)}</option>
+                        )}
+                      </select>
                       <button
                         className="inc-action inc-action--link"
                         disabled={linkIncidentToOrder.isPending || !orderInput.trim()}
@@ -237,8 +240,8 @@ function TechView({ companyId }: { companyId: string }) {
   );
 }
 
-export default function IncidentPanel({ role, companyId, userId: _userId }: Props) {
-  if (role === 'customer') return <CustomerView companyId={companyId} />;
-  if (role === 'admin')    return <AdminView companyId={companyId} />;
-  return <TechView companyId={companyId} />;
+export default function IncidentPanel(props: Props) {
+  if (props.role === 'customer') return <CustomerView companyId={props.companyId} />;
+  if (props.role === 'admin') return <AdminView companyId={props.companyId} onSchedule={props.onSchedule} />;
+  return <TechView companyId={props.companyId} />;
 }

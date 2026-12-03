@@ -75,9 +75,10 @@ export function useMembership(userId: string | undefined) {
 }
 
 // Read-only gates for a company. Disabled until a company id is known.
-export function useRealGates(companyId: string | undefined) {
+export function useRealGates(companyId: string | undefined, refetchInterval?: number) {
   return useQuery({
     queryKey: ['real-gates', companyId],
+    refetchInterval,
     enabled: !!companyId && !!supabase,
     queryFn: async (): Promise<RealGate[]> => {
       const { data, error } = await supabase!
@@ -651,6 +652,7 @@ export function useOrderTechnicianMutations() {
     },
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['order-technicians', variables.companyId, variables.orderId] });
+      qc.invalidateQueries({ queryKey: ['admin-service-inbox'] });
     },
   });
 
@@ -673,6 +675,7 @@ export function useOrderTechnicianMutations() {
     },
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['order-technicians', variables.companyId, variables.orderId] });
+      qc.invalidateQueries({ queryKey: ['admin-service-inbox'] });
     },
   });
 
@@ -905,6 +908,7 @@ export function useMyNotifications(userId: string | undefined, companyId: string
 export function useCustomerIncidents(companyId: string | undefined) {
   return useQuery({
     queryKey: ['customer-incidents', companyId],
+    refetchInterval: 30_000,
     enabled: !!companyId && !!supabase,
     queryFn: async (): Promise<CustomerIncident[]> => {
       const { data, error } = await supabase!.rpc('customer_list_incidents', {
@@ -950,6 +954,7 @@ export function useIncidentMutations(companyId: string | undefined) {
     qc.invalidateQueries({ queryKey: ['customer-incidents', companyId] });
     qc.invalidateQueries({ queryKey: ['admin-incidents', companyId] });
     qc.invalidateQueries({ queryKey: ['tech-incidents', companyId] });
+    qc.invalidateQueries({ queryKey: ['admin-service-inbox'] });
   };
 
   const createIncident = useMutation({

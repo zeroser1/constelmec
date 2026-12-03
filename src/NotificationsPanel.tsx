@@ -10,6 +10,10 @@ const typeLabel: Record<NotificationType, string> = {
   incident_acknowledged:'Avería reconocida',
   incident_linked:      'Avería vinculada a orden',
   incident_closed:      'Avería cerrada',
+  service_scheduled:     'Visita programada',
+  service_rescheduled:   'Visita reprogramada',
+  service_completed:     'Mantenimiento finalizado',
+  gate_out_of_service:   'Portón fuera de servicio',
 };
 
 function NotificationItem({
