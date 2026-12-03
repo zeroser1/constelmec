@@ -473,3 +473,190 @@ html[data-theme="dark"] .real-shell .real-outline {
   font-size: 16px;
 }
 .tech-qr-camera video { width: 100%; max-height: 50dvh; border-radius: 10px; background: #0b1522; }
+
+.facility-manager-panels {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 16px 20px;
+}
+.facility-manager-panels[data-detail="true"] {
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+}
+.facility-manager-list,
+.facility-manager-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-line);
+  border-radius: 12px;
+}
+.facility-detail-content { display: flex; flex-direction: column; height: 100%; min-width: 0; }
+.facility-detail-content h2 { overflow-wrap: anywhere; }
+.facility-detail-back {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cm-raised);
+  color: var(--cm-text);
+  cursor: pointer;
+}
+.facility-gates-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--cm-line);
+}
+
+.gate-form-dialog {
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cm-line);
+  border-radius: 14px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  box-shadow: 0 20px 56px #0005;
+}
+.gate-form-dialog[open], .gate-form { display: flex; flex-direction: column; }
+.gate-form { min-height: 0; }
+.gate-form-dialog::backdrop { background: #0b1522aa; }
+.gate-form-header, .gate-form-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.gate-form-header { justify-content: space-between; border-bottom: 1px solid var(--cm-line); }
+.gate-form-header h2 { margin: 0; font-size: 19px; }
+.gate-form-fields {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+}
+.gate-form-fields label, .gate-form-grid { min-width: 0; }
+.gate-form-fields label > span { color: var(--cm-muted) !important; }
+.gate-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.gate-form-grid--identity { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.gate-form-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--cm-line);
+  border-radius: 8px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  font-size: 16px;
+}
+.gate-form-actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--cm-line);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.gate-form-dialog button {
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid var(--cm-line);
+  border-radius: 8px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  cursor: pointer;
+}
+.gate-form-actions button[type="submit"] { background: #174d8b; color: #fff; font-weight: 700; }
+.gate-form-dialog :is(button, input, select):focus-visible { outline: 2px solid var(--cm-focus); outline-offset: 2px; }
+.gate-form-error { margin: 0; color: var(--cm-critical); }
+
+@media (max-width: 767px) {
+  .facility-manager-panels,
+  .facility-manager-panels[data-detail="true"] { grid-template-columns: minmax(0, 1fr); margin-inline: 12px; }
+  .facility-manager-panels[data-detail="true"] .facility-manager-list { display: none; }
+  .gate-form-grid, .gate-form-grid--identity { grid-template-columns: minmax(0, 1fr); }
+}
+
+.technician-manager-panels[data-detail="true"] {
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+}
+.technician-manager-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--cm-line); }
+.technician-manager-tabs button { min-height: 44px; }
+.technician-manager-detail > :first-child { overflow-wrap: anywhere; }
+.technician-data-row {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--cm-line);
+  overflow-wrap: anywhere;
+}
+.management-form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.management-form-pair :is(label, input, select) { min-width: 0; }
+.management-form-pair :is(input, select) { width: 100%; }
+.management-order-form { box-sizing: border-box; max-height: calc(100dvh - 32px) !important; }
+.tech-order-meta { flex-wrap: wrap; }
+.cust-history-description, .cust-gate-info, .cust-gate-head > div { min-width: 0; overflow-wrap: anywhere; }
+.cust-gate-head, .cust-order-row { flex-wrap: wrap; }
+.cust-textarea { font-size: 16px; }
+.inspection-reference img { max-width: 100%; }
+
+@media (max-width: 767px) {
+  .technician-manager-panels[data-detail="true"] { grid-template-columns: minmax(0, 1fr); }
+  .technician-manager-panels[data-detail="false"] .technician-manager-detail { display: none; }
+  .management-form-pair, .technician-data-row { grid-template-columns: minmax(0, 1fr); }
+  .management-form-pair :is(input, select) { font-size: 16px !important; }
+  .cust-history-button { flex-wrap: wrap; }
+  .cust-history-action { margin-inline-start: auto; }
+}
+
+@media (max-width: 767px) {
+  .company-management[data-detail="false"] .company-records,
+  .company-management[data-detail="false"] .company-records tbody { display: block; }
+  .company-management[data-detail="false"] .company-records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .company-management[data-detail="false"] .company-records tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px 12px;
+  }
+  .company-management[data-detail="false"] .company-records td {
+    min-width: 0;
+    padding: 6px 4px !important;
+    overflow-wrap: anywhere;
+  }
+  .company-row-status { grid-column: 2; grid-row: 1; align-self: start; }
+  .company-records :is([data-mobile-label], .company-row-actions) { grid-column: 1 / -1; }
+  .company-records [data-mobile-label]::before {
+    content: attr(data-mobile-label);
+    display: block;
+    color: var(--cm-muted);
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .company-row-actions button { min-height: 40px; }
+}
+
+.management-company-select { max-width: 100%; }
+@media (max-width: 767px) {
+  :has(> .management-company-select) { min-width: 0; max-width: 100%; }
+  .management-company-select { min-width: 0 !important; }
+}

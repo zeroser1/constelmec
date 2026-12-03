@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building, CheckCircle, HardHat, XCircle } from 'lucide-react';
+import { ArrowLeft, Building, CheckCircle, HardHat, XCircle } from 'lucide-react';
 import type { Company, Technician } from './AdminControl';
 import {
   useFacilities,
@@ -83,23 +83,24 @@ export default function TechnicianManager({ companies }: Props) {
     const enabled = a?.active ?? false;
     const sel = selectedTech?.id === tech.id;
     return (
-      <div
+      <button
+        type="button"
         key={tech.id}
         onClick={() => handleSelectTech(tech)}
         style={{
-          padding: '10px 14px', borderRadius: 8, cursor: 'pointer', userSelect: 'none',
+          padding: '10px 14px', textAlign: 'left', overflowWrap: 'anywhere', borderRadius: 8, cursor: 'pointer', userSelect: 'none',
           background: sel ? '#10263e' : 'var(--cm-surface)',
           border: `1px solid ${sel ? '#10263e' : '#e0e6ef'}`,
           display: 'flex', flexDirection: 'column', gap: 4,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <HardHat size={13} style={{ color: sel ? '#8aafd4' : '#8295a8', flexShrink: 0 }} />
           <span style={{ fontWeight: 800, fontSize: 13, color: sel ? 'white' : 'var(--cm-text)', fontFamily: 'Arial,Helvetica,sans-serif' }}>
             {tech.last_name}, {tech.first_name}
           </span>
-        </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 19 }}>
+        </span>
+        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 19 }}>
           {tech.specialty && (
             <span style={{ fontSize: 11, color: sel ? '#8aafd4' : '#728499', fontFamily: 'Arial,Helvetica,sans-serif' }}>
               {tech.specialty}
@@ -113,8 +114,8 @@ export default function TechnicianManager({ companies }: Props) {
           <span style={{ fontSize: 11, fontWeight: 700, color: enabled ? '#0a7c42' : '#c41e32', background: enabled ? '#0a7c4218' : '#c41e3218', borderRadius: 12, padding: '2px 8px', fontFamily: 'Arial,Helvetica,sans-serif' }}>
             {enabled ? 'Habilitado' : 'Sin habilitar'}
           </span>
-        </div>
-      </div>
+        </span>
+      </button>
     );
   };
 
@@ -137,7 +138,7 @@ export default function TechnicianManager({ companies }: Props) {
         {rows.map(([label, value]) => (
           <div
             key={label}
-            style={{ display: 'grid', gridTemplateColumns: '180px 1fr', gap: 12, padding: '10px 16px', borderBottom: '1px solid #f0f4f9' }}
+            className="technician-data-row"
           >
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--cm-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', fontFamily: 'Arial,Helvetica,sans-serif', paddingTop: 1 }}>
               {label}
@@ -274,7 +275,7 @@ export default function TechnicianManager({ companies }: Props) {
       <div style={{ padding: '16px 20px 0', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Building size={15} style={{ color: 'var(--cm-muted)' }} />
-          <select
+          <select className="management-company-select"
             value={companyId}
             onChange={e => handleCompanyChange(e.target.value)}
             style={{ border: '1px solid var(--cm-line)', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontFamily: 'Arial,Helvetica,sans-serif', color: 'var(--cm-text)', background: 'var(--cm-surface)', cursor: 'pointer', minWidth: 220 }}
@@ -290,10 +291,10 @@ export default function TechnicianManager({ companies }: Props) {
           <p style={{ color: 'var(--cm-muted)', fontSize: 14 }}>Seleccioná una empresa para ver sus técnicos.</p>
         </div>
       ) : (
-        <div style={{ flex: 1, overflow: 'hidden', display: 'flex', gap: 16, margin: '16px 20px' }}>
+        <div className="facility-manager-panels technician-manager-panels" data-detail={!!selectedTech}>
 
           {/* Left panel — technician list */}
-          <div style={{ width: 260, flexShrink: 0, background: 'var(--cm-surface)', borderRadius: 12, border: '1px solid var(--cm-line)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div className="facility-manager-list">
             <div style={{ padding: '12px 14px', borderBottom: '1px solid #e8edf4', flexShrink: 0 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--cm-text)' }}>
                 Técnicos {techs.length > 0 && `(${techs.length})`}
@@ -310,7 +311,7 @@ export default function TechnicianManager({ companies }: Props) {
           </div>
 
           {/* Right panel — detail */}
-          <div style={{ flex: 1, background: 'var(--cm-surface)', borderRadius: 12, border: '1px solid var(--cm-line)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div className="facility-manager-detail technician-manager-detail">
             {!selectedTech ? (
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <p style={{ color: 'var(--cm-muted)', fontSize: 14 }}>Seleccioná un técnico para ver su detalle.</p>
@@ -319,6 +320,9 @@ export default function TechnicianManager({ companies }: Props) {
               <>
                 {/* Tech header */}
                 <div style={{ padding: '16px', borderBottom: '1px solid #e8edf4', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                  <button type="button" className="facility-detail-back" aria-label="Volver a técnicos" onClick={() => setSelectedTech(null)}>
+                    <ArrowLeft size={18} aria-hidden="true" />
+                  </button>
                   <HardHat size={18} style={{ color: 'var(--cm-muted)' }} />
                   <div>
                     <p style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--cm-text)', fontFamily: 'Arial,Helvetica,sans-serif' }}>
@@ -333,7 +337,7 @@ export default function TechnicianManager({ companies }: Props) {
                 </div>
 
                 {/* Tab navigation */}
-                <div style={{ display: 'flex', borderBottom: '1px solid #e8edf4', flexShrink: 0 }}>
+                <div className="technician-manager-tabs">
                   {(['ficha', 'empresa', 'instalaciones'] as Tab[]).map(t => (
                     <button
                       key={t}

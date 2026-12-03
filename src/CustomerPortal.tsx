@@ -128,14 +128,16 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
       </>}
 
       {/* Report observation */}
-      <div className="cust-section-head"><AlertTriangle size={16}/>Reportar observación</div>
+      <div className="cust-section-head"><AlertTriangle size={16}/>Dejar una observación</div>
       <textarea
         className="cust-textarea"
+        aria-label="Observación del portón"
         placeholder="Describí lo que observaste en este portón…"
         maxLength={2000}
         value={body}
         onChange={e => setBody(e.target.value)}
       />
+      {addObservation.isError && <p role="alert" className="cust-error">No se pudo enviar la observación. Volvé a intentar.</p>}
       {sent && <p className="cust-sent"><CheckCircle2 size={14}/>Observación enviada.</p>}
       <button
         className="cust-send-btn"
