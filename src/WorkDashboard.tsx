@@ -34,7 +34,7 @@ export default function WorkDashboard({orders,companyId,renderFollowUp}:{orders:
  const [techFilter,setTechFilter]=useState(''); // stores assigned_technician_id
  const [subTab,setSubTab]=useState<SubTab>('active');
  const [expandedOrder,setExpandedOrder]=useState<string|null>(null);
- const [historyGate,setHistoryGate]=useState<{gateId:string;orderId?:string}|null>(null);
+ const [historyGate,setHistoryGate]=useState<{companyId:string;gateId:string;orderId?:string}|null>(null);
 
  const liveQ=useQuery({
   queryKey:['live-inspections','admin',companyId],
@@ -135,7 +135,7 @@ export default function WorkDashboard({orders,companyId,renderFollowUp}:{orders:
      <strong>Historial del portón</strong>
      <button className="work-action" onClick={()=>setHistoryGate(null)} aria-label="Cerrar historial">✕</button>
     </div>
-    <GateHistory gateId={historyGate.gateId} orderId={historyGate.orderId}/>
+    <GateHistory companyId={historyGate.companyId} gateId={historyGate.gateId} orderId={historyGate.orderId}/>
    </div>}
 
    {/* Activos */}
@@ -172,7 +172,7 @@ export default function WorkDashboard({orders,companyId,renderFollowUp}:{orders:
        </button>
        {expandedOrder===o.id&&<InspectionActivity companyId={o.company_id} gateId={o.gate_id} orderId={o.id}/>}
       </>}
-      {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id})}
+      {o.gate_id&&<button onClick={()=>setHistoryGate({companyId:o.company_id,gateId:o.gate_id!,orderId:o.id})}
        className="work-action work-card-action">
        Ver historial del portón
       </button>}
@@ -211,7 +211,7 @@ export default function WorkDashboard({orders,companyId,renderFollowUp}:{orders:
        </button>
        {expandedOrder===o.id&&<InspectionActivity companyId={o.company_id} gateId={o.gate_id} orderId={o.id}/>}
       </>}
-      {o.gate_id&&<button onClick={()=>setHistoryGate({gateId:o.gate_id!,orderId:o.id})}
+      {o.gate_id&&<button onClick={()=>setHistoryGate({companyId:o.company_id,gateId:o.gate_id!,orderId:o.id})}
        className="work-action work-card-action">
        Ver historial del portón
       </button>}

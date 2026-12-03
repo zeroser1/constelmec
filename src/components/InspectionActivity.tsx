@@ -1,3 +1,4 @@
+import {FaultPhotoLinks,useFaultPhotos} from './FaultPhotoLinks';
 import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
@@ -9,6 +10,7 @@ type InspectionEvent = {
   control_key: string | null;
   label: string | null;
   result: string | null;
+  note: string | null;
 };
 
 type InspectionActivity = {
@@ -50,6 +52,8 @@ export default function InspectionActivity({ companyId, gateId, orderId }: { com
     refetchIntervalInBackground: false,
   });
   const inspection = activity.data;
+  const evidence=useFaultPhotos(companyId,inspection?.visitId,inspection?.status==='in_progress');
+  const shownPhotos=new Set<string>();
   if (!inspection) {
     if (activity.isPending) return <p role="status" className="cust-empty">Consultando el avance…</p>;
     if (activity.isError) return <p role="status" className="cust-error">No se pudo consultar el avance del portón.</p>;
@@ -70,18 +74,24 @@ export default function InspectionActivity({ companyId, gateId, orderId }: { com
         <progress aria-label="Chequeos requeridos guardados" max={inspection.total} value={inspection.done} />
       </div>
       {activity.isError && <p role="status">No se pudo actualizar. Se muestra el último avance recibido.</p>}
+      {evidence.failed && <p role="status">No se pudieron cargar las fotos.</p>}
       <details open>
         <summary>Cronología · Hora argentina</summary>
         <ol>
-          {inspection.events.map(event => (
+          {inspection.events.map(event => {
+            const showPhotos = event.result === 'fault' && event.control_key && !shownPhotos.has(event.control_key);
+            if (showPhotos && event.control_key) shownPhotos.add(event.control_key);
+            return (
             <li key={event.kind + event.id}>
               <div>
                 <strong>{event.kind === 'start' ? 'Mantenimiento iniciado' : event.kind === 'finish' ? 'Mantenimiento finalizado' : event.label}</strong>
                 {event.control_key && <span>{event.kind === 'check' ? 'Chequeo' : 'Revisión'}{event.result && ' · ' + (results[event.result] ?? event.result)}</span>}
+                {event.note && <p className="fault-evidence-note">{event.note}</p>}
+                {showPhotos && <FaultPhotoLinks photos={evidence.photos.filter(photo=>photo.key===event.control_key)} label={event.label ?? 'la falla'} />}
               </div>
               <time dateTime={event.occurred_at}>{timestamp.format(new Date(event.occurred_at))}</time>
             </li>
-          ))}
+          );})}
         </ol>
       </details>
     </section>

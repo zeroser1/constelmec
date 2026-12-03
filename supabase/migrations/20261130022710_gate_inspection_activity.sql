@@ -20,23 +20,23 @@ AS $$
     ORDER BY (o.status = 'in_progress') DESC, v.started_at DESC NULLS LAST, v.id DESC
     LIMIT 1
   ), controls AS MATERIALIZED (
-    SELECT c.id, c.company_id, c.control_key, c.control_label, c.result, c.created_at
+    SELECT c.id, c.company_id, c.control_key, c.control_label, c.result, c.note, c.created_at
     FROM inspection i
     JOIN public.inspection_controls c ON c.visit_id = i.id AND c.company_id = i.company_id
     WHERE c.control_key IN ('structure','guides','motor','electrical','photocells','emergency','opening','closing',
                             'fabric_window','fabric_sheet','fabric_bars')
   ), events AS (
     SELECT id, 'start' AS kind, started_at AS occurred_at, NULL::text AS control_key,
-           NULL::text AS label, NULL::text AS result
+           NULL::text AS label, NULL::text AS result, NULL::text AS note
     FROM inspection WHERE started_at IS NOT NULL
     UNION ALL
-    SELECT id, 'check', created_at, control_key, control_label, result::text FROM controls
+    SELECT id, 'check', created_at, control_key, control_label, result::text, CASE WHEN result::text='fault' THEN note END FROM controls
     UNION ALL
-    SELECT r.id, 'revision', r.created_at, c.control_key, c.control_label, r.corrected_result::text
+    SELECT r.id, 'revision', r.created_at, c.control_key, c.control_label, r.corrected_result::text, CASE WHEN r.corrected_result::text='fault' THEN r.reason END
     FROM controls c
     JOIN public.inspection_corrections r ON r.inspection_control_id = c.id AND r.company_id = c.company_id
     UNION ALL
-    SELECT id, 'finish', completed_at, NULL, NULL, NULL
+    SELECT id, 'finish', completed_at, NULL, NULL, NULL, NULL
     FROM inspection WHERE status = 'completed' AND completed_at IS NOT NULL
   )
   SELECT jsonb_build_object(
