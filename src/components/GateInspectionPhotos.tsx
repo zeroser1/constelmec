@@ -1,3 +1,4 @@
+import { Camera, ImagePlus } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
@@ -89,12 +90,16 @@ export default function GateInspectionPhotos({ companyId, visitId, upload }: Sco
       <h4>Foto general del portón</h4>
       {upload && (
         <>
-          <label htmlFor={inputId}>Adjuntar una foto</label>
-          <input id={inputId} type="file" accept={formats.join(',')}
-            onChange={choose} disabled={busy || upload.disabled || !!awaitingConfirmation.current} />
-          <label htmlFor={inputId + '-camera'}>Tomar una foto</label>
-          <input id={inputId + '-camera'} type="file" accept="image/*" capture="environment"
-            onChange={choose} disabled={busy || upload.disabled || !!awaitingConfirmation.current} />
+          <div className="fault-photo-actions">
+            <label className="work-action photo-picker" htmlFor={inputId + '-camera'}><Camera size={18} aria-hidden="true"/> Tomar foto
+              <input id={inputId + '-camera'} type="file" accept="image/*" capture="environment"
+                onChange={choose} disabled={busy || upload.disabled || !!awaitingConfirmation.current} />
+            </label>
+            <label className="work-action photo-picker" htmlFor={inputId}><ImagePlus size={18} aria-hidden="true"/> Adjuntar foto
+              <input id={inputId} type="file" accept={formats.join(',')}
+                onChange={choose} disabled={busy || upload.disabled || !!awaitingConfirmation.current} />
+            </label>
+          </div>
           <small>Hasta 10 MB por foto. Queda guardada en esta inspección.</small>
         </>
       )}
@@ -102,9 +107,9 @@ export default function GateInspectionPhotos({ companyId, visitId, upload }: Sco
       {saved && <p role="status">Foto guardada.</p>}
       {error && <p role="alert">{error}</p>}
       {awaitingConfirmation.current && !busy && upload && (
-        <button type="button" onClick={() => void save()} disabled={upload.disabled}>Reintentar confirmación</button>
+        <button type="button" className="work-action" onClick={() => void save()} disabled={upload.disabled}>Reintentar confirmación</button>
       )}
-      {photos.isError && <button type="button" onClick={() => void photos.refetch()}>Reintentar consulta de fotos</button>}
+      {photos.isError && <button type="button" className="work-action" onClick={() => void photos.refetch()}>Reintentar consulta de fotos</button>}
       <div className="inspection-photo-grid">
         {photos.data?.map((photo, index) => photo.url ? (
           <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer">

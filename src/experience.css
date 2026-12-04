@@ -789,3 +789,59 @@ html[data-theme="dark"] .real-shell .real-outline {
 .inspection-group-note { padding-inline: 12px; color: var(--cm-muted); }
 .inspection-group textarea { background: var(--cm-surface); color: var(--cm-text); font-size: 16px; }
 .inspection-sheet .inspection-gate-photos input[type="file"] { min-width: 0; width: 100%; }
+
+/* Buttons shared by maintenance, evidence, and operational panels. */
+:is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button) {
+  min-height: 44px;
+  border: 1px solid var(--cm-line);
+  border-radius: 10px;
+  padding: 8px 13px;
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  transition: background-color 150ms, border-color 150ms, box-shadow 150ms;
+}
+:is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button):not(:disabled):hover {
+  background: var(--cm-raised);
+  border-color: var(--cm-link);
+}
+:is(.work-action.interaction-primary, .tech-qr-panel .tech-qr-primary, .tech-start-dialog-actions button:last-child, .gate-form-actions button[type="submit"], .tech-gate-start),
+:is(.work-action.interaction-primary, .tech-qr-panel .tech-qr-primary, .tech-start-dialog-actions button:last-child, .gate-form-actions button[type="submit"], .tech-gate-start):not(:disabled):hover {
+  background: #174d8b;
+  border-color: #174d8b;
+  color: #fff;
+}
+:is(.work-action.interaction-primary, .tech-qr-panel .tech-qr-primary, .tech-start-dialog-actions button:last-child, .gate-form-actions button[type="submit"], .tech-gate-start):not(:disabled):hover {
+  background: #123e70;
+  border-color: #123e70;
+}
+:is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button):disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+:is(.inspection-result-actions button, .work-action.interaction-primary, .work-action.photo-picker) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.inspection-result-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 7px;
+  margin-block: 8px;
+}
+.inspection-result-actions button[aria-pressed="true"] { background: var(--cm-raised); border-color: currentColor; }
+.inspection-result-actions button[data-result="ok"][aria-pressed="true"] { color: var(--cm-good); }
+.inspection-result-actions button[data-result="fault"][aria-pressed="true"] { color: var(--cm-critical); }
+.inspection-result-actions button[data-result="unverifiable"][aria-pressed="true"] { color: var(--cm-warn); }
+.inspection-result-actions button svg { flex-shrink: 0; }
+.photo-picker { position: relative; cursor: pointer; }
+.photo-picker:has(input:focus-visible) { outline: 2px solid var(--cm-focus); outline-offset: 3px; }
+.photo-picker:has(input:disabled) { opacity: .65; cursor: not-allowed; }
+.inspection-gate-photos .photo-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button) { transition: none; }
+}
