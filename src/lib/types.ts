@@ -183,7 +183,11 @@ export type NotificationType =
   | 'incident_created'
   | 'incident_acknowledged'
   | 'incident_linked'
-  | 'incident_closed';
+  | 'incident_closed'
+  | 'service_scheduled'
+  | 'service_rescheduled'
+  | 'service_completed'
+  | 'gate_out_of_service';
 
 export type AppNotification = {
   id: string;

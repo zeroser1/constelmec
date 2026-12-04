@@ -1,3 +1,5 @@
+import CustomerGateOverview from './components/CustomerGateOverview';
+import InspectionActivity from './components/InspectionActivity';
 import {useQuery} from '@tanstack/react-query';
 import GateHistory from './GateHistory';
 import {supabase} from './lib/supabase';
@@ -15,8 +17,8 @@ type Props = {
 
 const stateLabel: Record<string, string> = {
   operational: 'Operativo',
-  with_observations: 'Con observaciones',
-  observations: 'Con observaciones',
+  with_observations: 'Operativo con observaciones',
+  observations: 'Operativo con observaciones',
   out_of_service: 'Fuera de servicio',
 };
 const stateClass: Record<string, string> = {
@@ -39,8 +41,8 @@ function fmt(iso: string) {
 }
 
 type CustomerLiveJob={gate_id:string;technician_name:string;last_seen_at:string};
-function useCustomerLiveJobs(companyId:string){
- return useQuery({queryKey:['customer-live-jobs',companyId],queryFn:async()=>{
+function useCustomerLiveJobs(companyId:string, enabled:boolean){
+ return useQuery({queryKey:['customer-live-jobs',companyId],enabled,queryFn:async()=>{
   const {data,error}=await supabase!.rpc('monitor_live_inspections');
   if(error)throw new Error(error.message);
   return (data??[]) as CustomerLiveJob[];
@@ -66,7 +68,7 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
   const gateObs    = (obsQ.data ?? []);
-  const gateOrders = (ordersQ.data ?? []).filter(o => o.gates?.code === gate.code);
+  const gateOrders = (ordersQ.data ?? []).filter(o => o.gate_id === gate.id);
   const upcoming   = gateOrders.filter(o => !['cancelled','completed'].includes(o.status))
     .sort((a, b) => a.scheduled_start.localeCompare(b.scheduled_start));
   const past       = gateOrders.filter(o => o.status === 'completed')
@@ -112,7 +114,7 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
             </span>
             <span className="cust-history-action">{expandedOrderId === o.id ? 'Ocultar informe' : 'Ver informe'}</span>
           </button>
-          {expandedOrderId === o.id && <GateHistory gateId={gate.id} orderId={o.id}/>}
+          {expandedOrderId === o.id && <GateHistory companyId={companyId} gateId={gate.id} orderId={o.id}/>}
         </div>
       ))}
 
@@ -128,14 +130,16 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
       </>}
 
       {/* Report observation */}
-      <div className="cust-section-head"><AlertTriangle size={16}/>Reportar observación</div>
+      <div className="cust-section-head"><AlertTriangle size={16}/>Dejar una observación</div>
       <textarea
         className="cust-textarea"
+        aria-label="Observación del portón"
         placeholder="Describí lo que observaste en este portón…"
         maxLength={2000}
         value={body}
         onChange={e => setBody(e.target.value)}
       />
+      {addObservation.isError && <p role="alert" className="cust-error">No se pudo enviar la observación. Volvé a intentar.</p>}
       {sent && <p className="cust-sent"><CheckCircle2 size={14}/>Observación enviada.</p>}
       <button
         className="cust-send-btn"
@@ -150,10 +154,11 @@ function GateDetailPanel({gate, companyId, userId}: {gate: RealGate; companyId: 
 }
 
 export default function CustomerPortal({companyId, userId, membership}: Props) {
-  const gatesQ = useRealGates(companyId);
-  const liveQ = useCustomerLiveJobs(companyId);
+  const [selectedId, setSelectedGateId] = useState<string | null>(null);
+  const gatesQ = useRealGates(companyId, selectedId ? 30_000 : undefined);
+  const selectedGate = gatesQ.data?.find(gate => gate.id === selectedId);
+  const liveQ = useCustomerLiveJobs(companyId, !selectedGate);
   const activeForGate=(id:string)=>(liveQ.data??[]).find(j=>j.gate_id===id);
-  const [selectedGate, setSelectedGate] = useState<RealGate | null>(null);
 
   const companyName = membership.companies?.name ?? 'Empresa';
 
@@ -175,7 +180,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
   if (selectedGate) return (
     <div className="cust-shell">
       <div className="cust-company"><DoorOpen size={20}/><span>{companyName}</span></div>
-      <button className="cust-back" onClick={() => setSelectedGate(null)}>
+      <button className="cust-back" onClick={() => setSelectedGateId(null)}>
         <ArrowLeft size={16}/> Volver a portones
       </button>
       <div className="cust-gate-head">
@@ -188,7 +193,8 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
           {stateLabel[selectedGate.operational_state] ?? selectedGate.operational_state}
         </span>
       </div>
-      <CustomerWorkStatus job={activeForGate(selectedGate.id)} isLoading={liveQ.isLoading} isError={!!liveQ.error}/>
+      <CustomerGateOverview companyId={companyId} gateId={selectedGate.id} />
+      <InspectionActivity companyId={companyId} gateId={selectedGate.id} />
       <GateDetailPanel gate={selectedGate} companyId={companyId} userId={userId}/>
     </div>
   );
@@ -200,7 +206,7 @@ export default function CustomerPortal({companyId, userId, membership}: Props) {
       {gates.length === 0 ? (
         <p className="cust-empty">No hay portones registrados para esta empresa.</p>
       ) : gates.map(g => (
-        <button key={g.id} className="cust-gate-card" onClick={() => setSelectedGate(g)}>
+        <button key={g.id} className="cust-gate-card" onClick={() => setSelectedGateId(g.id)}>
           <div className="cust-gate-icon"><HardHat size={20}/></div>
           <div className="cust-gate-info">
             <strong>{g.code} · {g.description}</strong>

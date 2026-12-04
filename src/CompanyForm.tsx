@@ -97,7 +97,7 @@ export default function CompanyForm({ initial, onSubmit, onClose }: Props) {
           <Field label="CUIT">
             <input {...field('tax_id')} placeholder="20-05536168-2" style={inp} />
           </Field>
-          <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:12 }}>
+          <div className="management-form-pair">
             <Field label="Contacto">
               <input {...field('contact_name')} placeholder="Juan Pérez" style={inp} />
             </Field>

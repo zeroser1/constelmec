@@ -116,7 +116,7 @@ export default function CompanyManager({ companies, isLoading, error }: Props) {
                 </p>
               </div>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="company-records" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: 'var(--company-subtle)', borderBottom: '1px solid var(--cm-line)' }}>
                     {(hasPanel
@@ -208,15 +208,15 @@ function CompanyRow({ company: c, odd, onEdit, onToggle, onSelect, disabled }: {
   const inactive = c.active === false;
   return (
     <tr onClick={onSelect} style={{ background: odd ? 'var(--company-subtle)' : 'var(--cm-surface)', borderBottom: '1px solid var(--cm-line)', cursor: 'pointer' }}>
-      <td style={{ padding: '13px 16px' }}>
+      <td className="company-row-name" style={{ padding: '13px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: inactive ? 'var(--cm-muted)' : 'var(--cm-good)', flexShrink: 0 }} />
           <span style={{ fontWeight: 700, color: 'var(--cm-text)', fontSize: 14 }}>{c.name}</span>
         </div>
       </td>
-      <td style={{ padding: '13px 16px', color: 'var(--cm-muted)', fontSize: 13 }}>{c.legal_name || <span style={{ color: 'var(--cm-muted)' }}>—</span>}</td>
-      <td style={{ padding: '13px 16px', color: 'var(--cm-muted)', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{c.tax_id || <span style={{ color: 'var(--cm-muted)' }}>—</span>}</td>
-      <td style={{ padding: '13px 16px', color: 'var(--cm-muted)', fontSize: 13 }}>
+      <td data-mobile-label="Razón social" style={{ padding: '13px 16px', color: 'var(--cm-muted)', fontSize: 13 }}>{c.legal_name || <span style={{ color: 'var(--cm-muted)' }}>—</span>}</td>
+      <td data-mobile-label="CUIT" style={{ padding: '13px 16px', color: 'var(--cm-muted)', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{c.tax_id || <span style={{ color: 'var(--cm-muted)' }}>—</span>}</td>
+      <td data-mobile-label="Contacto" style={{ padding: '13px 16px', color: 'var(--cm-muted)', fontSize: 13 }}>
         {c.contact_name ? (
           <div>
             <div>{c.contact_name}</div>
@@ -224,13 +224,13 @@ function CompanyRow({ company: c, odd, onEdit, onToggle, onSelect, disabled }: {
           </div>
         ) : <span style={{ color: 'var(--cm-muted)' }}>—</span>}
       </td>
-      <td style={{ padding: '13px 16px' }}>
+      <td className="company-row-status" style={{ padding: '13px 16px' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: inactive ? 'var(--cm-raised)' : 'var(--company-success-surface)', color: inactive ? 'var(--cm-muted)' : 'var(--cm-good)', borderRadius: 14, padding: '4px 10px', fontSize: 11, fontWeight: 800 }}>
           {inactive ? <PowerOff size={11} /> : <ToggleRight size={11} />}
           {inactive ? 'Inactiva' : 'Activa'}
         </span>
       </td>
-      <td style={{ padding: '13px 16px' }} onClick={e => e.stopPropagation()}>
+      <td className="company-row-actions" style={{ padding: '13px 16px' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
           <button onClick={onEdit} disabled={disabled} title="Editar empresa"
             style={{ background: 'none', border: '1px solid var(--cm-line)', borderRadius: 7, padding: '6px 8px', cursor: 'pointer', color: 'var(--cm-muted)', display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 }}>

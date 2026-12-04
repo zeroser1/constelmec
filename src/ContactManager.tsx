@@ -109,7 +109,7 @@ function ContactForm({ initial, facilities, onSubmit, onClose }: ContactFormProp
         </div>
 
         <form onSubmit={submit} style={{ overflow: 'auto', padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="management-form-pair">
             <Field label="Nombre *" required>
               <input
                 value={form.first_name}
@@ -140,7 +140,7 @@ function ContactForm({ initial, facilities, onSubmit, onClose }: ContactFormProp
             </select>
           </Field>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="management-form-pair">
             <Field label="Email">
               <input
                 value={form.email}
@@ -393,7 +393,7 @@ export default function ContactManager({ companies }: Props) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Building size={15} style={{ color: 'var(--cm-muted)' }} />
-              <select
+              <select className="management-company-select"
                 value={companyId}
                 onChange={e => { setCompanyId(e.target.value); setSearch(''); setCategoryFilter('all'); }}
                 style={{ border: '1px solid var(--cm-line)', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontFamily: 'Arial,Helvetica,sans-serif', color: 'var(--cm-text)', background: 'var(--cm-surface)', cursor: 'pointer', minWidth: 220 }}
