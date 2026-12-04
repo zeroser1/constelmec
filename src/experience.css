@@ -790,37 +790,57 @@ html[data-theme="dark"] .real-shell .real-outline {
 .inspection-group textarea { background: var(--cm-surface); color: var(--cm-text); font-size: 16px; }
 .inspection-sheet .inspection-gate-photos input[type="file"] { min-width: 0; width: 100%; }
 
-/* Buttons shared by maintenance, evidence, and operational panels. */
+/* Shared action surfaces for maintenance and operations. */
 :is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button) {
+  --action-fill: color-mix(in srgb, var(--cm-surface) 72%, var(--cm-raised));
+  --action-hover: var(--cm-raised);
+  --action-edge: color-mix(in srgb, var(--cm-line) 80%, transparent);
+  --action-ink: var(--cm-text);
   min-height: 44px;
-  border: 1px solid var(--cm-line);
-  border-radius: 10px;
+  border: 1px solid var(--action-edge);
+  border-radius: 12px;
   padding: 8px 13px;
-  background: var(--cm-surface);
-  color: var(--cm-text);
+  background: var(--action-fill);
+  color: var(--action-ink);
   font-size: 14px;
   font-weight: 650;
   line-height: 1.25;
-  transition: background-color 150ms, border-color 150ms, box-shadow 150ms;
+  transition: background-color 150ms, box-shadow 150ms;
 }
-:is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button):not(:disabled):hover {
-  background: var(--cm-raised);
-  border-color: var(--cm-link);
+:is(.work-action.interaction-primary, .tech-qr-panel .tech-qr-primary, .tech-start-dialog-actions button:last-child, .gate-form-actions button[type="submit"], .tech-gate-start) {
+  --action-fill: #173b62;
+  --action-hover: #214d78;
+  --action-edge: transparent;
+  --action-ink: #fff;
+  background: var(--action-fill);
+  color: var(--action-ink);
+  border-color: var(--action-edge);
+  box-shadow: 0 2px 4px #10263e24;
 }
-:is(.work-action.interaction-primary, .tech-qr-panel .tech-qr-primary, .tech-start-dialog-actions button:last-child, .gate-form-actions button[type="submit"], .tech-gate-start),
-:is(.work-action.interaction-primary, .tech-qr-panel .tech-qr-primary, .tech-start-dialog-actions button:last-child, .gate-form-actions button[type="submit"], .tech-gate-start):not(:disabled):hover {
-  background: #174d8b;
-  border-color: #174d8b;
-  color: #fff;
+.gate-form-dialog.fault-evidence-dialog .gate-form-actions button[type="submit"] {
+  --action-fill: #9e2942;
+  --action-hover: #852038;
 }
-:is(.work-action.interaction-primary, .tech-qr-panel .tech-qr-primary, .tech-start-dialog-actions button:last-child, .gate-form-actions button[type="submit"], .tech-gate-start):not(:disabled):hover {
-  background: #123e70;
-  border-color: #123e70;
+.gate-form-dialog .gate-form-actions button[type="button"] {
+  --action-fill: transparent;
+  --action-edge: transparent;
+  --action-ink: var(--cm-muted);
+}
+:is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button):not(:disabled):hover,
+.work-action.photo-picker:not(:has(input:disabled)):hover {
+  background: var(--action-hover);
+}
+:is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button):not(:disabled):active {
+  box-shadow: inset 0 2px 4px #10263e22;
 }
 :is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button):disabled {
-  opacity: .65;
+  background: var(--cm-raised);
+  color: var(--cm-muted);
+  box-shadow: none;
+  opacity: 1;
   cursor: not-allowed;
 }
+.fault-photo-actions :is(button, .photo-picker) svg { color: var(--cm-link); flex-shrink: 0; }
 :is(.inspection-result-actions button, .work-action.interaction-primary, .work-action.photo-picker) {
   display: inline-flex;
   align-items: center;
@@ -833,7 +853,12 @@ html[data-theme="dark"] .real-shell .real-outline {
   gap: 7px;
   margin-block: 8px;
 }
-.inspection-result-actions button[aria-pressed="true"] { background: var(--cm-raised); border-color: currentColor; }
+.inspection-result-actions button[aria-pressed="true"] {
+  --action-fill: color-mix(in srgb, currentColor 9%, var(--cm-surface));
+  --action-hover: var(--action-fill);
+  border-color: color-mix(in srgb, currentColor 55%, var(--cm-line));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent);
+}
 .inspection-result-actions button[data-result="ok"][aria-pressed="true"] { color: var(--cm-good); }
 .inspection-result-actions button[data-result="fault"][aria-pressed="true"] { color: var(--cm-critical); }
 .inspection-result-actions button[data-result="unverifiable"][aria-pressed="true"] { color: var(--cm-warn); }
