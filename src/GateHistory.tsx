@@ -1,3 +1,4 @@
+import GateInspectionPhotos from './components/GateInspectionPhotos';
 import {FaultPhotoLinks,useFaultPhotos} from './components/FaultPhotoLinks';
 import {useEffect,useState} from 'react';
 import {supabase} from './lib/supabase';
@@ -21,7 +22,7 @@ export default function GateHistory({companyId,gateId,orderId}:{companyId:string
  {fmt(v.date)} · {active?active+' '+(active===1?'falla vigente':'fallas vigentes'):'Sin fallas vigentes'}{corrected?' · '+corrected+' '+(corrected===1?'falla corregida':'fallas corregidas'):''} · {open===v.id?'Ocultar':'Ver chequeo'}
  </button>
  <small>Técnico: {v.technician} · {v.controls.length} controles · Visita {v.id.slice(0,8)}{v.order_id?' · Orden '+v.order_id.slice(0,8):''}</small>
- {open===v.id&&<div style={{marginTop:12}}>{evidence.failed&&<p role="status">No se pudieron cargar las fotos.</p>}{v.controls.map(c=><div key={c.key} style={{borderTop:'1px solid #e2e8f0',padding:'10px 4px'}}>
+ {open===v.id&&<div style={{marginTop:12}}><GateInspectionPhotos companyId={companyId} visitId={v.id}/>{evidence.failed&&<p role="status">No se pudieron cargar las fotos.</p>}{v.controls.map(c=><div key={c.key} style={{borderTop:'1px solid #e2e8f0',padding:'10px 4px'}}>
  <strong>{c.label}</strong>
  <div style={{color:c.result==='fault'?'#b91c1c':'#334155'}}>Estado actual: {names[c.result]||c.result}</div>
  {c.original_result!==c.result&&<div>Estado inicial: {names[c.original_result]||c.original_result}</div>}

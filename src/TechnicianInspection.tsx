@@ -1,14 +1,26 @@
+import GateInspectionPhotos from './components/GateInspectionPhotos';
 import FaultEvidenceDialog from './components/FaultEvidenceDialog';
 import {useEffect,useRef,useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
 import {supabase} from './lib/supabase';
 import type {TechAssignedOrder} from './lib/types';
 
-const checks = [
- ['structure','Integridad y estructura'],['guides','Guías y rodillos'],['motor','Motor y transmisión'],
- ['electrical','Tablero eléctrico'],['photocells','Fotocélulas'],['emergency','Parada de emergencia'],
- ['opening','Prueba de apertura'],['closing','Prueba de cierre']
+const baseSections = [
+ { title: 'Estructura y guías', controls: [['structure', 'Integridad y estructura'], ['guides', 'Guías y rodillos']] },
+ { title: 'Accionamiento y tablero', controls: [['motor', 'Motor y transmisión'], ['electrical', 'Tablero eléctrico']] },
+ { title: 'Seguridad', controls: [['photocells', 'Fotocélulas'], ['emergency', 'Parada de emergencia']] },
+ { title: 'Pruebas de funcionamiento', controls: [['opening', 'Prueba de apertura'], ['closing', 'Prueba de cierre']] },
 ] as const;
+
+const fabricSection = {
+ title: 'Lona',
+ controls: [['fabric_window', 'Ventana'], ['fabric_sheet', 'Lona'], ['fabric_bars', 'Barras de lona']],
+} as const;
+
+const requiredChecks = baseSections.flatMap(section => [...section.controls]);
+const sections = [fabricSection, ...baseSections];
+const checks = [...requiredChecks, ...fabricSection.controls];
+
 type Result='ok'|'fault'|'not_applicable'|'unverifiable';
 export default function TechnicianInspection({companyId,orderId,gateCode,gateDescription,onDone,autoStart=false,onVisitStarted,onFinished}:{companyId:string;orderId:string;gateCode:string;gateDescription?:string;onDone:()=>void;autoStart?:boolean;onVisitStarted?:(visitId:string)=>void;onFinished?:()=>void}) {
  const queryClient=useQueryClient();
@@ -17,6 +29,7 @@ export default function TechnicianInspection({companyId,orderId,gateCode,gateDes
  const [results,setResults]=useState<Record<string,Result>>({});
  const [notes,setNotes]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);
+ const [photoBusy,setPhotoBusy]=useState(false);
  const [error,setError]=useState('');
  const [message,setMessage]=useState('');
  const [finished,setFinished]=useState(false);
@@ -49,10 +62,10 @@ export default function TechnicianInspection({companyId,orderId,gateCode,gateDes
   } catch { /* Storage can be unavailable. */ }
   setMessage('Falla guardada');
  }
- const missing=checks.filter(([key])=>!results[key]);
+ const missing=requiredChecks.filter(([key])=>!results[key]);
  const unsaved=checks.filter(([key])=>results[key] && (notes[key]||'') !== (savedNotes[key]||''));
  const invalidFaults=checks.filter(([key])=>results[key]==='fault'&&!savedNotes[key]?.trim());
- const finish=async()=>{if(!visitId)return;if(missing.length||unsaved.length||invalidFaults.length){setShowMissing(true);setError(missing.length?`Faltan ${missing.length} controles por completar.`:'Hay observaciones sin guardar.');const first=missing[0]?.[0]??invalidFaults[0]?.[0]??unsaved[0]?.[0];document.getElementById(`inspection-${first}`)?.scrollIntoView({behavior:'smooth',block:'center'});document.getElementById(`inspection-${first}`)?.focus({preventScroll:true});return;}setShowMissing(false);setBusy(true);setError('');try{const {error}=await supabase!.rpc('tech_finish_pilot_order',{p_order_id:orderId,p_visit_id:visitId});if(error)throw error;await queryClient.cancelQueries({queryKey:['my-assigned-orders']});queryClient.setQueriesData<TechAssignedOrder[]>({queryKey:['my-assigned-orders']},old=>old?.map(item=>item.service_orders?.id===orderId?{...item,service_orders:{...item.service_orders,status:'completed'}}:item));setFinished(true);onFinished?.();void queryClient.invalidateQueries({queryKey:['my-assigned-orders']});try{sessionStorage.removeItem(draftKey)}catch{/* unavailable storage */}setMessage('Mantenimiento finalizado y guardado')}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
+ const finish=async()=>{if(!visitId)return;if(missing.length||unsaved.length||invalidFaults.length){setShowMissing(true);setError(missing.length?`Faltan ${missing.length} controles por completar.`:'Hay observaciones sin guardar.');const first=missing[0]?.[0]??invalidFaults[0]?.[0]??unsaved[0]?.[0];const control=document.getElementById(`inspection-${first}`);const section=control?.closest('details');if(section)section.open=true;control?.scrollIntoView({behavior:'smooth',block:'center'});control?.focus({preventScroll:true});return;}setShowMissing(false);setBusy(true);setError('');try{const {error}=await supabase!.rpc('tech_finish_pilot_order',{p_order_id:orderId,p_visit_id:visitId});if(error)throw error;await queryClient.cancelQueries({queryKey:['my-assigned-orders']});queryClient.setQueriesData<TechAssignedOrder[]>({queryKey:['my-assigned-orders']},old=>old?.map(item=>item.service_orders?.id===orderId?{...item,service_orders:{...item.service_orders,status:'completed'}}:item));setFinished(true);onFinished?.();void queryClient.invalidateQueries({queryKey:['my-assigned-orders']});try{sessionStorage.removeItem(draftKey)}catch{/* unavailable storage */}setMessage('Mantenimiento finalizado y guardado')}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
  return <section className="inspection-sheet">
   <header>
    <h3>Inspección · {gateCode}</h3>
@@ -70,10 +83,15 @@ export default function TechnicianInspection({companyId,orderId,gateCode,gateDes
    {fault&&<FaultEvidenceDialog companyId={companyId} orderId={orderId} visitId={visitId}
     controlKey={fault.key} label={fault.label} initialNote={notes[fault.key]||''}
     saveNote={note=>saveFault(fault.key,fault.label,note)} onClose={()=>setFault(null)}/>}
-   {checks.map(([key,label])=><div key={key} id={`inspection-${key}`} tabIndex={-1} style={{padding:'18px 0',borderBottom:'1px solid #e2e8f0',borderLeft:showMissing&&!results[key]?'4px solid #b91c1c':'4px solid transparent',paddingLeft:10,scrollMarginTop:24}}>
+   <GateInspectionPhotos key={visitId} companyId={companyId} visitId={visitId} upload={{orderId,disabled:busy,onBusyChange:setPhotoBusy}}/>
+   <p>{requiredChecks.filter(([key])=>results[key]).length} de {requiredChecks.length} controles obligatorios guardados.</p>
+   {sections.map(section=><details className="inspection-group" key={section.title}>
+    <summary><strong>{section.title}</strong><span>{section.controls.filter(([key])=>results[key]).length}/{section.controls.length}</span></summary>
+    {section===fabricSection&&<p className="inspection-group-note">Controles complementarios para portones de lona.</p>}
+    {section.controls.map(([key,label])=><div key={key} id={`inspection-${key}`} tabIndex={-1} style={{padding:'18px 0',borderBottom:'1px solid #e2e8f0',borderLeft:showMissing&&!results[key]?'4px solid #b91c1c':'4px solid transparent',paddingLeft:10,scrollMarginTop:24}}>
     <strong>{label}</strong>
     <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}>
-     {([['ok','OK'],['fault','Falla'],['not_applicable','No aplica'],['unverifiable','No verificable']] as [Result,string][]).map(([value,text])=><button key={value} type="button" disabled={busy} onClick={()=>value==='fault' ? setFault({key,label}) : void save(key,label,value)} style={{padding:'10px 13px',borderRadius:10,border:results[key]===value?'2px solid currentColor':'1px solid #cbd5e1',background:results[key]===value?({ok:'#dcfce7',fault:'#fee2e2',not_applicable:'#e2e8f0',unverifiable:'#fef3c7'}[value]):'#fff',color:results[key]===value?({ok:'#166534',fault:'#b91c1c',not_applicable:'#334155',unverifiable:'#92400e'}[value]):'#14263e',fontWeight:results[key]===value?700:500}}>{text}</button>)}
+     {([['ok','OK'],['fault','Falla'],['not_applicable','No aplica'],['unverifiable','No verificable']] as [Result,string][]).map(([value,text])=><button key={value} type="button" disabled={busy||photoBusy} aria-pressed={results[key]===value} onClick={()=>value==='fault' ? setFault({key,label}) : void save(key,label,value)} style={{padding:'10px 13px',borderRadius:10,border:results[key]===value?'2px solid currentColor':'1px solid #cbd5e1',background:results[key]===value?({ok:'#dcfce7',fault:'#fee2e2',not_applicable:'#e2e8f0',unverifiable:'#fef3c7'}[value]):'#fff',color:results[key]===value?({ok:'#166534',fault:'#b91c1c',not_applicable:'#334155',unverifiable:'#92400e'}[value]):'#14263e',fontWeight:results[key]===value?700:500}}>{text}</button>)}
     </div>
     {results[key]==='fault' ? (
      <p><strong>Comentario:</strong> {savedNotes[key]}</p>
@@ -85,9 +103,9 @@ export default function TechnicianInspection({companyId,orderId,gateCode,gateDes
     </>}
     {results[key]&&<small style={{display:'block',marginTop:8,color:'#64748b'}}>Estado guardado: {({ok:'Correcto',fault:'Falla',not_applicable:'No aplica',unverifiable:'No verificable'} as Record<Result,string>)[results[key]]}</small>}
    </div>)}
-   <p>{Object.keys(results).length} de {checks.length} controles guardados.</p>
+   </details>)}
    {showMissing && (missing.length>0||unsaved.length>0||invalidFaults.length>0) && <div role="alert" style={{background:'#fff7ed',border:'1px solid #fdba74',padding:12,borderRadius:10,marginBottom:12}}><strong>Antes de finalizar:</strong>{missing.length>0&&<p>Completá {missing.length} {missing.length===1?'control pendiente':'controles pendientes'}: {missing.map(([,label])=>label).join(', ')}.</p>}{invalidFaults.length>0&&<p>Describí las fallas de: {invalidFaults.map(([,label])=>label).join(', ')}.</p>}{unsaved.length>0&&<p>Guardá las observaciones de: {unsaved.map(([,label])=>label).join(', ')}.</p>}</div>}
-   <button type="button" disabled={busy||!!correction} onClick={finish}>Finalizar mantenimiento</button>
+   <button type="button" disabled={busy||photoBusy||!!correction} onClick={finish}>Finalizar mantenimiento</button>
   </>}
  </section>;
 }
