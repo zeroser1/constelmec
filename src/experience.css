@@ -870,3 +870,29 @@ html[data-theme="dark"] .real-shell .real-outline {
 @media (prefers-reduced-motion: reduce) {
   :is(.work-action, .tech-qr-panel button, .tech-start-dialog button, .gate-form-dialog button, .tech-gate-start, .inspection-result-actions button) { transition: none; }
 }
+
+/* Distinguish capture, attachment, and cancellation without competing with Save. */
+.fault-photo-actions :is(button, .photo-picker):first-of-type {
+  --photo-accent: #2563ab;
+  --photo-ink: #174779;
+}
+.fault-photo-actions :is(button, .photo-picker):last-of-type {
+  --photo-accent: #168477;
+  --photo-ink: #12665d;
+}
+[data-theme="dark"] .fault-photo-actions :is(button, .photo-picker):first-of-type { --photo-ink: #a0ceff; }
+[data-theme="dark"] .fault-photo-actions :is(button, .photo-picker):last-of-type { --photo-ink: #8de5d6; }
+.fault-photo-actions :is(button, .photo-picker) {
+  --action-fill: color-mix(in srgb, var(--photo-accent) 13%, var(--cm-surface));
+  --action-hover: color-mix(in srgb, var(--photo-accent) 23%, var(--cm-surface));
+  border-color: color-mix(in srgb, var(--photo-accent) 35%, var(--cm-line));
+  background: var(--action-fill);
+  color: var(--photo-ink);
+}
+.fault-photo-actions :is(button, .photo-picker) svg { color: currentColor; }
+.fault-evidence-dialog .gate-form-actions button[type="button"] {
+  --action-fill: var(--cm-raised);
+  --action-hover: color-mix(in srgb, var(--cm-link) 14%, var(--cm-raised));
+  --action-edge: var(--cm-line);
+  --action-ink: var(--cm-link);
+}
