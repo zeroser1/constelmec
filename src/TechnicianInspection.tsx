@@ -1,3 +1,4 @@
+import { Check, CircleHelp, Minus, X } from 'lucide-react';
 import GateInspectionPhotos from './components/GateInspectionPhotos';
 import FaultEvidenceDialog from './components/FaultEvidenceDialog';
 import {useEffect,useRef,useState} from 'react';
@@ -22,6 +23,14 @@ const sections = [fabricSection, ...baseSections];
 const checks = [...requiredChecks, ...fabricSection.controls];
 
 type Result='ok'|'fault'|'not_applicable'|'unverifiable';
+
+const resultActions = [
+ { value: 'ok', text: 'OK', Icon: Check },
+ { value: 'fault', text: 'Falla', Icon: X },
+ { value: 'not_applicable', text: 'No aplica', Icon: Minus },
+ { value: 'unverifiable', text: 'No verificable', Icon: CircleHelp },
+] as const;
+
 export default function TechnicianInspection({companyId,orderId,gateCode,gateDescription,onDone,autoStart=false,onVisitStarted,onFinished}:{companyId:string;orderId:string;gateCode:string;gateDescription?:string;onDone:()=>void;autoStart?:boolean;onVisitStarted?:(visitId:string)=>void;onFinished?:()=>void}) {
  const queryClient=useQueryClient();
  const autoStartAttempted=useRef(false);
@@ -78,8 +87,8 @@ export default function TechnicianInspection({companyId,orderId,gateCode,gateDes
   <p>Registrá el estado de cada componente y sus observaciones.</p>
   {error&&<p role="alert" style={{color:'#b91c1c'}}>{error}</p>}
   {message&&<p role="status">{message}</p>}
-  {loading?<p>Cargando inspección guardada…</p>:!visitId?<button type="button" disabled={busy} onClick={start}>Iniciar mantenimiento</button>:finished?<button type="button" onClick={onDone}>Volver a mis órdenes</button>:<>
-   {correction&&<div role="dialog" aria-label="Justificar corrección" style={{border:'2px solid #c60020',padding:16,borderRadius:12,marginBottom:14,background:'#fff7f7'}}><strong>¿Qué hiciste para corregir la falla de {correction.label}?</strong><p>Descripción original: {notes[correction.key]}</p><textarea aria-label="Motivo de corrección" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ej.: Se ajustó el rodillo y se verificó el funcionamiento" maxLength={1000} rows={3} style={{width:'100%',boxSizing:'border-box',padding:10}}/><p>Escribí al menos 10 caracteres. La descripción de la falla se conservará.</p><button type="button" disabled={busy} onClick={saveCorrection}>Guardar corrección</button> <button type="button" disabled={busy} onClick={()=>setCorrection(null)}>Cancelar</button></div>}
+  {loading?<p>Cargando inspección guardada…</p>:!visitId?<button type="button" disabled={busy} onClick={start}>Iniciar mantenimiento</button>:finished?<button type="button" className="work-action" onClick={onDone}>Volver a mis órdenes</button>:<>
+   {correction&&<div role="dialog" aria-label="Justificar corrección" style={{border:'2px solid #c60020',padding:16,borderRadius:12,marginBottom:14,background:'#fff7f7'}}><strong>¿Qué hiciste para corregir la falla de {correction.label}?</strong><p>Descripción original: {notes[correction.key]}</p><textarea aria-label="Motivo de corrección" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ej.: Se ajustó el rodillo y se verificó el funcionamiento" maxLength={1000} rows={3} style={{width:'100%',boxSizing:'border-box',padding:10}}/><p>Escribí al menos 10 caracteres. La descripción de la falla se conservará.</p><button type="button" disabled={busy} className="work-action interaction-primary" onClick={saveCorrection}>Guardar corrección</button> <button type="button" disabled={busy} onClick={()=>setCorrection(null)}>Cancelar</button></div>}
    {fault&&<FaultEvidenceDialog companyId={companyId} orderId={orderId} visitId={visitId}
     controlKey={fault.key} label={fault.label} initialNote={notes[fault.key]||''}
     saveNote={note=>saveFault(fault.key,fault.label,note)} onClose={()=>setFault(null)}/>}
@@ -90,8 +99,13 @@ export default function TechnicianInspection({companyId,orderId,gateCode,gateDes
     {section===fabricSection&&<p className="inspection-group-note">Controles complementarios para portones de lona.</p>}
     {section.controls.map(([key,label])=><div key={key} id={`inspection-${key}`} tabIndex={-1} style={{padding:'18px 0',borderBottom:'1px solid #e2e8f0',borderLeft:showMissing&&!results[key]?'4px solid #b91c1c':'4px solid transparent',paddingLeft:10,scrollMarginTop:24}}>
     <strong>{label}</strong>
-    <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}>
-     {([['ok','OK'],['fault','Falla'],['not_applicable','No aplica'],['unverifiable','No verificable']] as [Result,string][]).map(([value,text])=><button key={value} type="button" disabled={busy||photoBusy} aria-pressed={results[key]===value} onClick={()=>value==='fault' ? setFault({key,label}) : void save(key,label,value)} style={{padding:'10px 13px',borderRadius:10,border:results[key]===value?'2px solid currentColor':'1px solid #cbd5e1',background:results[key]===value?({ok:'#dcfce7',fault:'#fee2e2',not_applicable:'#e2e8f0',unverifiable:'#fef3c7'}[value]):'#fff',color:results[key]===value?({ok:'#166534',fault:'#b91c1c',not_applicable:'#334155',unverifiable:'#92400e'}[value]):'#14263e',fontWeight:results[key]===value?700:500}}>{text}</button>)}
+    <div className="inspection-result-actions" role="group" aria-label={label}>
+     {resultActions.map(({value,text,Icon})=>(
+      <button key={value} type="button" data-result={value} disabled={busy||photoBusy}
+       aria-pressed={results[key]===value} onClick={()=>value==='fault' ? setFault({key,label}) : void save(key,label,value)}>
+       <Icon size={17} aria-hidden="true"/>{text}
+      </button>
+     ))}
     </div>
     {results[key]==='fault' ? (
      <p><strong>Comentario:</strong> {savedNotes[key]}</p>
@@ -99,13 +113,13 @@ export default function TechnicianInspection({companyId,orderId,gateCode,gateDes
     <textarea id={`note-${key}`} aria-label={'Observaciones: '+label} placeholder="Observaciones del componente" value={notes[key]||''} onChange={e=>{setMessage('');setNotes(n=>{const next={...n,[key]:e.target.value};try{sessionStorage.setItem(draftKey,JSON.stringify(next))}catch{/* unavailable storage */}return next})}} rows={2} maxLength={1000} style={{width:'100%',marginTop:10,padding:12,borderRadius:9,border:'1px solid #cbd5e1',fontFamily:'inherit',boxSizing:'border-box'}}/>
     <small style={{display:'block',color:'#64748b'}}>{(notes[key]||'').length}/1000 caracteres. </small>
     {(notes[key]||'').length>1000&&<small role="alert" style={{display:'block',color:'#b91c1c'}}>Acortá la observación en {(notes[key]||'').length-1000} {(notes[key]||'').length-1000===1?'carácter':'caracteres'} antes de guardar.</small>}
-    {results[key] && notes[key]!==savedNotes[key] && <button type="button" disabled={busy} onClick={()=>save(key,label,results[key])}>Guardar observación</button>}
+    {results[key] && notes[key]!==savedNotes[key] && <button type="button" disabled={busy} className="work-action" onClick={()=>save(key,label,results[key])}>Guardar observación</button>}
     </>}
     {results[key]&&<small style={{display:'block',marginTop:8,color:'#64748b'}}>Estado guardado: {({ok:'Correcto',fault:'Falla',not_applicable:'No aplica',unverifiable:'No verificable'} as Record<Result,string>)[results[key]]}</small>}
    </div>)}
    </details>)}
    {showMissing && (missing.length>0||unsaved.length>0||invalidFaults.length>0) && <div role="alert" style={{background:'#fff7ed',border:'1px solid #fdba74',padding:12,borderRadius:10,marginBottom:12}}><strong>Antes de finalizar:</strong>{missing.length>0&&<p>Completá {missing.length} {missing.length===1?'control pendiente':'controles pendientes'}: {missing.map(([,label])=>label).join(', ')}.</p>}{invalidFaults.length>0&&<p>Describí las fallas de: {invalidFaults.map(([,label])=>label).join(', ')}.</p>}{unsaved.length>0&&<p>Guardá las observaciones de: {unsaved.map(([,label])=>label).join(', ')}.</p>}</div>}
-   <button type="button" disabled={busy||photoBusy||!!correction} onClick={finish}>Finalizar mantenimiento</button>
+   <button className="work-action interaction-primary" type="button" disabled={busy||photoBusy||!!correction} onClick={finish}><Check size={18} aria-hidden="true"/> Finalizar mantenimiento</button>
   </>}
  </section>;
 }
