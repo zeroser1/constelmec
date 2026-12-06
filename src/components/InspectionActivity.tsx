@@ -18,6 +18,7 @@ type InspectionActivity = {
   status: 'in_progress' | 'completed';
   done: number;
   total: number;
+  extraNote?: string | null;
   events: InspectionEvent[];
 };
 
@@ -62,7 +63,7 @@ export default function InspectionActivity({ companyId, gateId, orderId }: { com
 
   const finished = inspection.status === 'completed';
   const latest = inspection.events.find(event => event.control_key);
-  const stage = latest?.control_key && stages[latest.control_key];
+  const stage = latest?.control_key && (stages[latest.control_key] ?? latest.label);
 
   return (
     <section className="customer-inspection-activity" aria-labelledby={titleId}>
@@ -74,6 +75,10 @@ export default function InspectionActivity({ companyId, gateId, orderId }: { com
         <progress aria-label="Chequeos requeridos guardados" max={inspection.total} value={inspection.done} />
       </div>
       {activity.isError && <p role="status">No se pudo actualizar. Se muestra el último avance recibido.</p>}
+      {inspection.extraNote&&<div className="service-overview">
+        <strong>Otro (ver parte) o tarea planificada</strong>
+        <p className="fault-evidence-note">{inspection.extraNote}</p>
+      </div>}
       {evidence.failed && <p role="status">No se pudieron cargar las fotos.</p>}
       <details open>
         <summary>Cronología · Hora argentina</summary>
